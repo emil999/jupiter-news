@@ -12,7 +12,8 @@ from urllib.parse import urlencode
 from instagram_publish import BOT_CTA, git, graph_base, graph_error, http
 
 MSK = timezone(timedelta(hours=3))
-START = date(2026, 12, 14)
+START = date(2026, 12, 11)
+SUNDAY_ROTATION_START = date(2026, 12, 20)  # Рубрика china в опубликованном контент-плане.
 WEEKDAYS = ("calculation", "china", "card", "calculation", "china", "card")
 SUNDAYS = ("china", "calculation", "card")
 SCRIPTS = Path("reels/scripts.json")
@@ -34,7 +35,7 @@ def series_for(day):
     weekday = day.weekday()
     if weekday < 6:
         return WEEKDAYS[weekday]
-    week = (day - START).days // 7  # Первое воскресенье пилота (20 декабря) — Китай.
+    week = (day - SUNDAY_ROTATION_START).days // 7
     return SUNDAYS[week % len(SUNDAYS)]
 
 
