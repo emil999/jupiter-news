@@ -1,4 +1,4 @@
-"""Озвучка Reels голосом Piper Denis и русские субтитры с фактическим временем речи."""
+"""Озвучка Reels голосом «Ирина» в Piper и русские субтитры с фактическим временем речи."""
 import math
 import os
 import subprocess
@@ -89,7 +89,7 @@ def render_voiceover(script, duration, directory):
     cues = validate_voiceover(script, duration)
     model = os.environ.get("PIPER_MODEL", "")
     if not model or not Path(model).is_file() or not Path(model + ".json").is_file():
-        raise ValueError("PIPER_MODEL должен указывать на модель Denis .onnx с .onnx.json рядом")
+        raise ValueError("PIPER_MODEL должен указывать на файл модели «Ирина» .onnx с .onnx.json рядом")
     from piper_tts import PiperVoice, SynthesisConfig
 
     voice = PiperVoice.load(model)

@@ -53,13 +53,13 @@ GitHub Action `.github/workflows/fetch-feeds.yml` каждые 2 часа ска
 
 Каждую пятницу в 11:00 МСК Codex проверяет сценарии на 14 календарных дней со следующего понедельника. В `reels/scripts.json` у сценария есть `id`, `publish_on` (дата по Москве), `series`, `caption`, `scenes` и `voiceover`. Сцена `visual` принимает `src` (путь в `reels/assets/` или `threads/img/`), `title`, `alt` и необязательную подпись `note`. Поддерживаются PNG, JPEG, WebP, MP4 и WebM. Короткий призыв для финального кадра задаётся в `cta.text`.
 
-Русскую озвучку синтезирует локальный Piper голосом Denis. Каждая реплика в массиве `voiceover` содержит `at` (секунды от начала ролика) и `text`; необязательный `caption` задаёт титр с обычным написанием чисел и единиц. Музыка приглушается под речь. Рендер проверяет длину реплик и наличие голосовой дорожки. Для локального просмотра используйте Python 3.12, FFmpeg и Chromium:
+Русскую озвучку синтезирует локальный Piper голосом «Ирина». Каждая реплика в массиве `voiceover` содержит `at` (секунды от начала ролика) и `text`; необязательный `caption` задаёт титр с обычным написанием чисел и единиц. Музыка приглушается под речь. Рендер проверяет длину реплик и наличие голосовой дорожки. Для локального просмотра используйте Python 3.12, FFmpeg и Chromium:
 
 ```bash
 python3 -m pip install playwright -r reels/requirements-voice.txt
 python3 -m playwright install chromium
-bash reels/setup_voice.sh /tmp/piper-denis
-PIPER_MODEL=/tmp/piper-denis/ru_RU-denis-medium.onnx python3 reels/render.py sovety-zapas-v-dnyakh /tmp/zapas.mp4
+bash reels/setup_voice.sh /tmp/piper-irina
+PIPER_MODEL=/tmp/piper-irina/ru_RU-irina-medium.onnx python3 reels/render.py sovety-zapas-v-dnyakh /tmp/zapas.mp4
 ```
 
 Файл для просмотра содержит переключаемые русские субтитры. Для отправки в Instagram издатель использует `--instagram` и проверяет MP4 с видеопотоком H.264 и озвученной стереодорожкой AAC.

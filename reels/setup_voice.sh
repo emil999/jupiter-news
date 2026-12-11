@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Install the exact Denis model and config used in the approved voice demo.
+# Install the pinned Russian Irina voice and its matching configuration.
 set -euo pipefail
 
 directory=${1:?Usage: bash reels/setup_voice.sh MODEL_DIRECTORY}
 mkdir -p -- "$directory"
-temporary=$(mktemp "$directory/.denis-download.XXXXXXXX")
+temporary=$(mktemp "$directory/.irina-download.XXXXXXXX")
 trap 'rm -f -- "$temporary"' EXIT
 
 revision=b955d4c0b44d917ff51af8cd5710545f874ccc54
-base="https://huggingface.co/rhasspy/piper-voices/resolve/$revision/ru/ru_RU/denis/medium"
+base="https://huggingface.co/rhasspy/piper-voices/resolve/$revision/ru/ru_RU/irina/medium"
 
 install_file() {
     local name=$1 digest=$2 path="$directory/$1"
@@ -24,5 +24,5 @@ install_file() {
     mv -f -- "$temporary" "$path"
 }
 
-install_file ru_RU-denis-medium.onnx 879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841
-install_file ru_RU-denis-medium.onnx.json 5891b94580ae739a8cdc5d17591db6800333f85164d13599aca893883d99b9eb
+install_file ru_RU-irina-medium.onnx 4b728cb782e535c3042df35a7f29c08a720e72ceb3ad681d5bc786db4011fadd
+install_file ru_RU-irina-medium.onnx.json f525573fbc96f2f8c07cb4a1299496bd1aee3b807c81a27f408a6a282310491f
