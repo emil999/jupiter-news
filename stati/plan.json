@@ -52,7 +52,8 @@
     "slug": "abc-analiz-assortimenta",
     "title": "ABC-анализ ассортимента: какие товары развивать, а какие выводить",
     "query": "abc анализ маркетплейс",
-    "status": "todo"
+    "status": "done",
+    "date": "2026-12-11"
   },
   {
     "slug": "kak-proverit-postavshchika-v-kitae",
