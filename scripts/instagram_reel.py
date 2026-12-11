@@ -49,6 +49,15 @@ def next_script(now):
     if slot < START:
         return None
     history = read_json(PUBLICATIONS, {})
+    marker = Path(".github/instagram-reel-run")
+    request = marker.read_text(encoding="utf-8").split() if marker.is_file() else []
+    if len(request) == 4 and request[:2] == ["replace", slot.isoformat()]:
+        scenario_id, old_media_id = request[2:]
+        previous = history.get(scenario_id, {})
+        if previous.get("publish_on") == slot.isoformat() and previous.get("media_id") == old_media_id:
+            return next((row for row in read_json(SCRIPTS, [])
+                         if row["id"] == scenario_id and row.get("publish_on") == slot.isoformat()
+                         and row.get("series") == series_for(slot)), None)
     if any(slot_for(datetime.fromisoformat(row["published_at"])) == slot
            or row["publish_on"] == slot.isoformat() for row in history.values()):
         return None
@@ -170,6 +179,9 @@ def prepare(script, slot, ig_user, token):
                "series": script.get("series", series_for(slot)), "slot": slot.isoformat(),
                "publish_on": script.get("publish_on", slot.isoformat()),
                "created_at": datetime.now(timezone.utc).isoformat()}
+    previous = read_json(PUBLICATIONS, {}).get(script["id"])
+    if previous:
+        pending["replaces_media_id"] = previous["media_id"]
     # Сохраняем ID перед media_publish: при сбое повтор продолжит тот же контейнер.
     write_json(PENDING, pending)
     commit_and_push("Reels: подготовлен контейнер " + script["id"], PENDING)
@@ -185,6 +197,8 @@ def published_media(pending, ig_user, token):
         for media in page["data"]:
             if datetime.fromisoformat(media["timestamp"]) < since:
                 return None
+            if media["id"] == pending.get("replaces_media_id"):
+                continue
             if media.get("media_product_type") == "REELS" and media.get("caption") == pending["caption"]:
                 return media
         paging = page.get("paging", {})
@@ -267,8 +281,22 @@ def main():
     history = read_json(PUBLICATIONS, {})
     if scenario_id not in posted:
         posted.append(scenario_id)
-    history[scenario_id] = {"media_id": media["id"], "published_at": media["timestamp"],
-                            "series": pending["series"], "publish_on": pending["publish_on"]}
+    previous = history.get(scenario_id)
+    entry = {"media_id": media["id"], "published_at": media["timestamp"],
+             "series": pending["series"], "publish_on": pending["publish_on"]}
+    if previous and previous["media_id"] != media["id"]:
+        if previous["media_id"] != pending.get("replaces_media_id"):
+            raise RuntimeError("Запись исходного Reels изменилась во время замены")
+        entry["previous_publications"] = [*previous.get("previous_publications", []),
+                                          {k: v for k, v in previous.items() if k != "previous_publications"}]
+    history[scenario_id] = previous if previous and previous["media_id"] == media["id"] else entry
+    if pending.get("replaces_media_id"):
+        try:
+            link = graph("GET", media["id"], token, fields="permalink").get("permalink")
+            if link:
+                history[scenario_id]["permalink"] = link
+        except RuntimeError:
+            pass
     write_json(POSTED, posted)
     write_json(PUBLICATIONS, history)
     PENDING.unlink()
