@@ -10,12 +10,11 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from music import make_track
-from voiceover import MIX_FILTER, render_voiceover
+from voiceover import MIX_FILTER, OUTRO_DURATION, render_voiceover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 FPS, TOTAL = 30, 30.0
-OUTRO = 0.9
 CHANNEL = "@jupiteragency"
 e = lambda s: html.escape(str(s))
 
@@ -26,7 +25,7 @@ def layout(scenes):
     flex = [i for i, s in enumerate(scenes) if s["type"] in ("list", "visual")]
     if not flex:
         flex = [i for i, s in enumerate(scenes) if s["type"] in ("hook", "bars")][-1:]
-    spare = TOTAL - OUTRO - sum(fixed.get(s["type"], 0) for s in scenes)
+    spare = TOTAL - OUTRO_DURATION - sum(fixed.get(s["type"], 0) for s in scenes)
     if not flex or spare < 0:
         raise ValueError("Сцены не помещаются в длительность ролика")
     out, t = [], 0.0

@@ -10,7 +10,7 @@ import numpy as np
 
 RATE = 44100
 BETWEEN = 0.23
-TAIL = 0.35
+OUTRO_DURATION = 0.9
 MAX_TEMPO = 1.24
 
 # Входы: 0 — видеокадры, 1 — музыка, 2 — речь, 3 — SRT.
@@ -33,7 +33,7 @@ def validate_voiceover(script, duration):
         if not isinstance(cue, dict):
             raise ValueError(f"{prefix}: ожидается объект с at и text")
         at = cue.get("at")
-        if type(at) not in (int, float) or not math.isfinite(at) or not 0 <= at < duration - TAIL:
+        if type(at) not in (int, float) or not math.isfinite(at) or not 0 <= at < duration - OUTRO_DURATION:
             raise ValueError(f"{prefix}: at должен быть временем начала внутри ролика")
         if previous is not None and at - previous <= BETWEEN:
             raise ValueError(f"{prefix}: недостаточный интервал после предыдущей фразы")
@@ -101,7 +101,7 @@ def render_voiceover(script, duration, directory):
     phrase = directory / "phrase.wav"
     for i, cue in enumerate(cues):
         start = round(cue["at"] * RATE)
-        stop = round((cues[i+1]["at"] - BETWEEN if i+1 < len(cues) else duration - TAIL) * RATE)
+        stop = round((cues[i+1]["at"] - BETWEEN if i+1 < len(cues) else duration - OUTRO_DURATION) * RATE)
         if stop <= start:
             raise ValueError(f"{script['id']}, фраза {i+1}: недостаточно времени для озвучки")
         with wave.open(str(phrase), "wb") as wav:
