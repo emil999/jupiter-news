@@ -1,18 +1,8 @@
-"""Публикует следующий пост из queue.json и queue_china.json в Instagram через Instagram Graph API.
+"""Совместимые функции Instagram Graph API, подписей и хостинга обложек.
 
-Запускается GitHub Action'ом .github/workflows/instagram.yml.
-Картинка — квадратная JPEG-обложка, которую скрипт на хостинге кладёт на сайт
-после публикации поста в Telegram:
-    https://jupiteragency.ru/covers/<id>-square.jpg
-Пост публикуется только когда эта обложка уже есть, то есть после Telegram.
-Серверы Meta могут не достучаться до российского хостинга, поэтому обложка
-скачивается сюда, коммитится в ig/ и отдаётся Instagram по ссылке GitHub.
-Опубликованные id записываются в instagram_posted.json.
-
-Секреты репозитория: IG_USER_ID, IG_ACCESS_TOKEN (ключ страницы Facebook,
-к которой привязан Instagram). Переменные GRAPH_API_VERSION (по умолчанию
-v25.0) и IG_API_HOST — по желанию.
-Ключи никогда не печатаются в лог: логи публичного репозитория видны всем.
+Запуск этого файла и workflow instagram.yml отправляет ежедневный дайджест
+через scripts/instagram_digest.py. Хелперы также используются для Reels,
+каруселей, истории одиночных публикаций и статистики канала.
 """
 import json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -188,18 +178,8 @@ def save_posted(post_id):
 
 
 def main():
-    ig_user = os.environ.get("IG_USER_ID", "").strip()
-    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
-    if not ig_user or not token:
-        print("Секреты IG_USER_ID / IG_ACCESS_TOKEN не заданы — пропускаю.")
-        return 0
-    done = 0
-    while done < MAX_PER_RUN:
-        result = publish_one(ig_user, token)
-        if result != "published":
-            return 1 if result == "error" and done == 0 else 0
-        done += 1
-    return 0
+    from instagram_digest import main as digest_main
+    return digest_main()
 
 
 def publish_one(ig_user, token):

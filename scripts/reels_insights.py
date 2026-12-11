@@ -8,16 +8,17 @@ import urllib.error
 import urllib.request
 import urllib.parse
 from collections import Counter
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from instagram_publish import graph_base
+from instagram_reel import START, series_for
 
-START = date(2026, 12, 14)
-LAST_SLOT = date(2027, 1, 8)
-# Allow seven days of maturation and a full observation window after the final slot.
-FINAL_FROM = datetime(2027, 1, 17, tzinfo=timezone.utc)
-SERIES = ("calculation", "card", "china")
+LAST_SLOT = START + timedelta(weeks=4) - timedelta(days=1)
+# The last 7-day observation may arrive the morning after its scheduled date.
+FINAL_FROM = datetime.combine(LAST_SLOT + timedelta(days=9), datetime.min.time(), timezone.utc)
+EXPECTED = Counter(series_for(START + timedelta(days=i)) for i in range((LAST_SLOT - START).days + 1))
+SERIES = tuple(EXPECTED)
 METRICS = ("ig_reels_avg_watch_time", "reach", "saved", "shares")
 PUBLICATIONS = Path("reels/publications.json")
 REVIEW = Path("reels/pilot-review.json")
@@ -144,8 +145,8 @@ def review(pubs, snapshots, issues):
             scores = {series: statistics.median(values) for series, values in groups.items()}
             leaders = [series for series, score in scores.items() if score == max(scores.values())]
         rankings[metric] = {"coverage": counts, "leaders": leaders}
-    complete = all(all(n == 4 for n in r["coverage"].values()) for r in rankings.values())
-    return {"status": "complete" if complete else "partial", "expected_per_series": 4,
+    complete = all(r["coverage"] == EXPECTED for r in rankings.values())
+    return {"status": "complete" if complete else "partial", "expected_per_series": dict(EXPECTED),
             "published": {series: by_series[series] for series in SERIES},
             "method": "Median per Reel by series; lifetime counters sampled at age 168 to under 192 hours. A missing metric or zero reach is excluded from that KPI. All three series need data to name a leader.",
             "missing_data_reasons": sorted({reason for reasons in issues.values() for reason in reasons}),
@@ -198,7 +199,7 @@ def run(now):
             json.dump(state, f, separators=(",", ":"))
     if now >= FINAL_FROM:
         final_issues = dict(issues)
-        if len(pubs) < 12:
+        if len(pubs) < sum(EXPECTED.values()):
             final_issues["publications"] = ["missing_publications"]
         for slug, pub in pubs.items():
             if slug not in snapshots and slug not in final_issues:

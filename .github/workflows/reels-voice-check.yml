@@ -1,0 +1,39 @@
+name: Check Reels voice
+
+on:
+  push:
+    paths:
+      - "reels/setup_voice.sh"
+      - "reels/voiceover.py"
+      - "reels/check_voice.py"
+      - "reels/requirements-voice.txt"
+      - ".github/workflows/reels-voice-check.yml"
+      - ".github/workflows/instagram-reels.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/piper-denis
+          key: piper-denis-${{ hashFiles('reels/setup_voice.sh') }}
+      - name: Synthesize next Reel and verify subtitles
+        env:
+          PIPER_MODEL: ${{ runner.temp }}/piper-denis/ru_RU-denis-medium.onnx
+        run: |
+          command -v ffmpeg
+          python3 -m pip install -q -r reels/requirements-voice.txt
+          bash reels/setup_voice.sh "$RUNNER_TEMP/piper-denis"
+          python3 reels/check_voice.py

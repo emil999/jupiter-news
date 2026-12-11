@@ -13,7 +13,8 @@ from instagram_publish import BOT_CTA, git, graph_base, graph_error, http
 
 MSK = timezone(timedelta(hours=3))
 START = date(2026, 12, 14)
-SERIES = {0: "calculation", 2: "card", 4: "china"}
+WEEKDAYS = ("calculation", "china", "card", "calculation", "china", "card")
+SUNDAYS = ("china", "calculation", "card")
 SCRIPTS = Path("reels/scripts.json")
 POSTED = Path("reels_posted.json")
 PUBLICATIONS = Path("reels/publications.json")
@@ -29,34 +30,49 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def series_for(day):
+    weekday = day.weekday()
+    if weekday < 6:
+        return WEEKDAYS[weekday]
+    week = (day - START).days // 7  # Первое воскресенье пилота (20 декабря) — Китай.
+    return SUNDAYS[week % len(SUNDAYS)]
+
+
 def slot_for(now):
-    day = now.date() if now.hour >= 12 else now.date() - timedelta(days=1)
-    while day.weekday() not in SERIES:
-        day -= timedelta(days=1)
-    return day
+    moscow = now.astimezone(MSK)
+    return moscow.date() if moscow.hour >= 12 else moscow.date() - timedelta(days=1)
 
 
 def next_script(now):
     slot = slot_for(now)
     if slot < START:
         return None
-    opened = datetime(slot.year, slot.month, slot.day, 12, tzinfo=MSK)
     history = read_json(PUBLICATIONS, {})
-    if any(datetime.fromisoformat(row["published_at"]) >= opened for row in history.values()):
+    if any(slot_for(datetime.fromisoformat(row["published_at"])) == slot
+           or row["publish_on"] == slot.isoformat() for row in history.values()):
         return None
     posted = set(read_json(POSTED, [])) | history.keys()
+    series = series_for(slot)
+    overdue_day = None
+    overdue = None
+    legacy = None
     for script in read_json(SCRIPTS, []):
         if script["id"] in posted:
             continue
         planned = script.get("publish_on")
-        if planned:
-            day = date.fromisoformat(planned)
-            if day < START or SERIES.get(day.weekday()) != script["series"]:
-                raise ValueError(f"{script['id']}: проверьте дату и рубрику")
-            if day > slot or script["series"] != SERIES[slot.weekday()]:
-                continue
-        return script
-    return None
+        if not planned:
+            if legacy is None and script.get("series", series) == series:
+                legacy = script
+            continue
+        day = date.fromisoformat(planned)
+        if day < START or series_for(day) != script["series"]:
+            raise ValueError(f"{script['id']}: проверьте дату и рубрику")
+        if day == slot:
+            return script
+        if day < slot and script["series"] == series and (overdue_day is None or day < overdue_day):
+            overdue_day, overdue = day, script
+    # Просроченный выпуск занимает только свободный слот своей рубрики.
+    return overdue or legacy
 
 
 def caption_for(script):
@@ -94,10 +110,39 @@ def graph(method, node, token, **params):
     return json.loads(body)
 
 
+def check_upload(path):
+    info = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries",
+        "stream=codec_type,codec_name,channels,sample_rate,bit_rate", "-of", "json", str(path),
+    ])
+    streams = json.loads(info)["streams"]
+    audio = next((s for s in streams if s["codec_type"] == "audio"), {})
+    if (len(streams) != 2 or not any(s["codec_name"] == "h264" for s in streams)
+            or audio.get("codec_name") != "aac" or audio.get("channels") != 2
+            or audio.get("sample_rate") != "44100" or not 96000 <= int(audio.get("bit_rate", 0)) <= 144000):
+        raise ValueError("Для Instagram нужен H.264 + stereo AAC 128k/44.1 kHz, два потока")
+    # Читаем заголовки боксов MP4, не загружаем видеоданные в память.
+    with path.open("rb") as source:
+        while len(header := source.read(8)) == 8:
+            size, kind = int.from_bytes(header[:4], "big"), header[4:]
+            if kind == b"moov":
+                return
+            if kind == b"mdat" or size == 0:
+                break
+            extra = 8 if size == 1 else 0
+            if extra:
+                size = int.from_bytes(source.read(extra), "big")
+            if size < 8 + extra:
+                break
+            source.seek(size - 8 - extra, 1)
+    raise ValueError("Для Instagram нужен MP4 с moov перед mdat (faststart)")
+
+
 def render_video(script):
     name = script["id"] + ".mp4"
     out = Path("/tmp") / name
-    subprocess.run([sys.executable, "reels/render.py", script["id"], str(out)], check=True)
+    subprocess.run([sys.executable, "reels/render.py", script["id"], str(out), "--instagram"], check=True)
+    check_upload(out)
     directory = Path("ig/reels")
     directory.mkdir(parents=True, exist_ok=True)
     shutil.move(str(out), directory / name)
@@ -121,7 +166,7 @@ def prepare(script, slot, ig_user, token):
                       video_url=render_video(script), caption=caption,
                       share_to_feed="true", thumb_offset="2800")
     pending = {"id": script["id"], "container": container["id"], "caption": caption,
-               "series": script.get("series", SERIES[slot.weekday()]),
+               "series": script.get("series", series_for(slot)), "slot": slot.isoformat(),
                "publish_on": script.get("publish_on", slot.isoformat()),
                "created_at": datetime.now(timezone.utc).isoformat()}
     # Сохраняем ID перед media_publish: при сбое повтор продолжит тот же контейнер.
@@ -147,7 +192,7 @@ def published_media(pending, ig_user, token):
         params["after"] = paging["cursors"]["after"]
 
 
-def publish(pending, slot, ig_user, token):
+def publish(pending, ig_user, token):
     cid = pending["container"]
     for _ in range(30):
         try:
@@ -163,8 +208,15 @@ def publish(pending, slot, ig_user, token):
             if media is None:
                 raise RuntimeError("Контейнер опубликован, ID ролика пока не найден в Instagram")
             return media
-        if state in ("EXPIRED", "ERROR") or (state == "FINISHED" and pending["series"] != SERIES[slot.weekday()]):
-            # Проверим ленту даже при истёкшем контейнере. Не выпускаем старую рубрику в чужой слот.
+        stale = False
+        if state == "FINISHED":
+            now = datetime.now(MSK)
+            candidate = next_script(now)
+            active_slot = slot_for(now).isoformat()
+            stale = (pending.get("slot", pending["publish_on"]) != active_slot
+                     or candidate is None or candidate["id"] != pending["id"])
+        if state in ("EXPIRED", "ERROR") or stale:
+            # Перед снятием контейнера сверяемся с лентой: POST мог успеть до потери ответа.
             media = published_media(pending, ig_user, token)
             if media is not None:
                 return media
@@ -195,12 +247,20 @@ def main():
         raise RuntimeError("Не заданы IG_USER_ID / IG_ACCESS_TOKEN")
     git("config", "user.name", "github-actions[bot]")
     git("config", "user.email", "41898333+github-actions[bot]@users.noreply.github.com")
-    slot = slot_for(now)
-    if not pending:
-        pending = prepare(script, slot, ig_user, token)
-    media = publish(pending, slot, ig_user, token)
+    media = None
+    if pending:
+        media = publish(pending, ig_user, token)
     if media is None:
-        return
+        # После разбора старого контейнера берём актуальный слот, даже если за время
+        # восстановления наступил полдень. За запуск возможна максимум одна отправка.
+        now = datetime.now(MSK)
+        script = next_script(now)
+        if script is None:
+            return
+        pending = prepare(script, slot_for(now), ig_user, token)
+        media = publish(pending, ig_user, token)
+        if media is None:
+            return
     scenario_id = pending["id"]
     posted = read_json(POSTED, [])
     history = read_json(PUBLICATIONS, {})

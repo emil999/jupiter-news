@@ -2,8 +2,8 @@ name: Instagram Reels
 
 on:
   schedule:
-    - cron: "0 9 * * 1,3,5"  # Пн, ср, пт в 12:00 МСК
-    - cron: "30 15 * * *"    # Резерв в 18:30 МСК, в том числе в следующий день
+    - cron: "0 9 * * *"  # Ежедневно в 12:00 МСК
+    - cron: "30 15 * * *"    # Резерв в 18:30 МСК
   workflow_dispatch:
   push:
     paths: [".github/instagram-reel-run"]
@@ -29,6 +29,15 @@ jobs:
         run: |
           due=$(python3 scripts/instagram_reel.py --check)
           echo "due=$due" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.slot.outputs.due == 'true'
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        if: steps.slot.outputs.due == 'true'
+        with:
+          path: ${{ runner.temp }}/piper-denis
+          key: piper-denis-${{ hashFiles('reels/setup_voice.sh') }}
       - name: Install renderer
         if: steps.slot.outputs.due == 'true'
         timeout-minutes: 15
@@ -39,7 +48,8 @@ jobs:
             sleep 20
           done
           command -v ffmpeg
-          pip install -q playwright numpy
+          python3 -m pip install -q playwright -r reels/requirements-voice.txt
+          bash reels/setup_voice.sh "$RUNNER_TEMP/piper-denis"
           for i in 1 2 3; do
             python3 -m playwright install --with-deps chromium && break
             if [ "$i" = 3 ]; then exit 1; fi
@@ -48,6 +58,7 @@ jobs:
       - name: Render and publish
         if: steps.slot.outputs.due == 'true'
         env:
+          PIPER_MODEL: ${{ runner.temp }}/piper-denis/ru_RU-denis-medium.onnx
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}

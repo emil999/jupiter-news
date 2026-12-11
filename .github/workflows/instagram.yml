@@ -1,15 +1,12 @@
-name: Publish to Instagram
+name: Instagram daily digest
 
-# Каждые 30 минут с 9:20 до 13:50 и с 17:20 до 21:50 по Москве — после публикации
-# в Telegram (новости в 9:00 и 17:00, «Товары из Китая» в 12:00 и 20:00). GitHub часто пропускает или задерживает запуски по
-# расписанию на несколько часов, поэтому окно широкое. Лишний запуск безопасен:
-# если новой обложки нет или пост уже опубликован, скрипт ничего не делает.
 on:
   schedule:
-    - cron: "20,50 6-10,14-18 * * *"
+    # 21:30, 22:30 и 23:30 МСК. Повторные запуски сверяют журнал дайджеста.
+    - cron: "30 18-20 * * *"
   workflow_dispatch:
-  # Ручной запуск без вкладки Actions: изменить файл .github/instagram-run
   push:
+    branches: [main]
     paths: [".github/instagram-run"]
 
 permissions:
@@ -21,26 +18,17 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      # ref: main — свежий main, а не коммит на момент запуска: иначе второй
-      # запуск из очереди не видит, что первый уже опубликовал пост, и дублирует его
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Publish next post
+      - name: Publish daily digest
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
-        run: python3 scripts/instagram_publish.py
-      - name: Save published list
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          [ -f instagram_posted.json ] || exit 0
-          git add instagram_posted.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Instagram: опубликован пост"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done
+        run: python3 scripts/instagram_digest.py

@@ -1,14 +1,16 @@
 """Рендер 30-секундного вертикального видео (1080×1920) для Reels из reels/scripts.json.
 
-    python3 reels/render.py <id> <out.mp4>
+    python3 reels/render.py <id> <out.mp4> [--instagram]
 
-Нужны: playwright (chromium) и ffmpeg. Фоновая музыка генерируется для каждого ролика (reels/music.py), без чужих треков.
+Нужны Playwright (Chromium), FFmpeg, Piper и путь к модели Denis в PIPER_MODEL.
+Озвучка берётся из voiceover сценария, фоновая музыка генерируется локально.
 """
-import asyncio, base64, html, json, os, shutil, subprocess, sys, tempfile
+import argparse, asyncio, base64, html, json, os, subprocess, sys, tempfile
 from pathlib import Path
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from music import make_track
+from voiceover import MIX_FILTER, render_voiceover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
@@ -140,20 +142,32 @@ async def frames(page_html, d):
         await b.close()
 
 
-def render(script_id, out):
+def render(script_id, out, instagram=False):
     script = next(s for s in json.load(open(os.path.join(HERE, "scripts.json"), encoding="utf-8")) if s["id"] == script_id)
-    d = tempfile.mkdtemp()
-    try:
+    destination = Path(out)
+    with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+        voice, subtitles = render_voiceover(script, TOTAL, d)
         asyncio.run(frames(build_html(script), d))
         wav = os.path.join(d, "music.wav")
         make_track(script_id, wav, TOTAL)
+        subtitle_input = [] if instagram else ["-i", str(subtitles)]
+        subtitle_output = [] if instagram else [
+            "-map", "3:s:0", "-c:s", "mov_text", "-metadata:s:s:0", "language=rus", "-disposition:s:0", "0"
+        ]
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(d, "%04d.jpg"),
-                        "-i", wav, "-shortest",
+                        "-i", wav, "-i", str(voice), *subtitle_input, "-filter_complex", MIX_FILTER,
+                        "-map", "0:v:0", "-map", "[a]", *subtitle_output, "-t", str(TOTAL),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium",
-                        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], check=True)
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+                        "-c:a", "aac", "-b:a", "128k" if instagram else "160k", "-ar", "44100", "-ac", "2",
+                        "-metadata:s:a:0", "language=rus", *(["-use_editlist", "0"] if instagram else []),
+                        "-movflags", "+faststart", str(Path(stage) / destination.name)], check=True)
+        os.replace(Path(stage) / destination.name, destination)
 
 
 if __name__ == "__main__":
-    render(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description="Собрать вертикальный Reels с озвучкой.")
+    parser.add_argument("id", help="Идентификатор сценария из reels/scripts.json")
+    parser.add_argument("out", help="Путь к выходному MP4")
+    parser.add_argument("--instagram", action="store_true", help="Контейнер для Instagram: H.264 + AAC 128k без дополнительных дорожек")
+    args = parser.parse_args()
+    render(args.id, args.out, instagram=args.instagram)
