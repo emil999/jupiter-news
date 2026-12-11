@@ -1,8 +1,17 @@
 {
   "kitay-etalon-ottenka": {
-    "media_id": "17925126753533061",
-    "published_at": "2026-12-11T17:02:22+0000",
+    "media_id": "17987774103128852",
+    "published_at": "2026-12-11T17:23:09+0000",
     "series": "china",
-    "publish_on": "2026-12-11"
+    "publish_on": "2026-12-11",
+    "previous_publications": [
+      {
+        "media_id": "17925126753533061",
+        "published_at": "2026-12-11T17:02:22+0000",
+        "series": "china",
+        "publish_on": "2026-12-11"
+      }
+    ],
+    "permalink": "https://www.instagram.com/reel/Dg0QUzuh6-h/"
   }
 }
