@@ -1,10 +1,9 @@
-name: Instagram Reels (weekly)
+name: Instagram Reels
 
-# Каждую среду в 12:00 по Москве публикует следующий ролик из reels/scripts.json.
-# Ручной запуск: изменить файл .github/instagram-reel-run.
 on:
   schedule:
-    - cron: "0 9 * * 3"
+    - cron: "0 9 * * 1,3,5"  # Пн, ср, пт в 12:00 МСК
+    - cron: "30 15 * * *"    # Резерв в 18:30 МСК, в том числе в следующий день
   workflow_dispatch:
   push:
     paths: [".github/instagram-reel-run"]
@@ -12,42 +11,47 @@ on:
 permissions:
   contents: write
 
+# У фото и Reels разные очереди. Запуск фото не вытесняет ожидающий запуск Reels.
 concurrency:
-  group: instagram
+  group: instagram-reels
   cancel-in-progress: false
 
 jobs:
   reel:
-    # фиксируем версию: ubuntu-latest с 19.10.2026 переезжает на Ubuntu 26,
-    # под которую у Playwright может не быть системных пакетов
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check publication slot
+        id: slot
+        run: |
+          due=$(python3 scripts/instagram_reel.py --check)
+          echo "due=$due" >> "$GITHUB_OUTPUT"
       - name: Install renderer
+        if: steps.slot.outputs.due == 'true'
         timeout-minutes: 15
         run: |
           APT="-o Acquire::Retries=5 -o Acquire::http::Timeout=30"
           for i in 1 2 3; do
             sudo apt-get $APT update -qq && sudo apt-get $APT install -y -qq ffmpeg >/dev/null && break
-            echo "apt не ответил, повтор $i"; sleep 20
+            sleep 20
           done
           command -v ffmpeg
           pip install -q playwright numpy
-          for i in 1 2 3; do python3 -m playwright install --with-deps chromium >/dev/null && break; sleep 20; done
+          for i in 1 2 3; do
+            python3 -m playwright install --with-deps chromium && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            sleep 20
+          done
       - name: Render and publish
+        if: steps.slot.outputs.due == 'true'
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
-        run: python3 scripts/instagram_reel.py
-      - name: Save published list
         run: |
-          [ -f reels_posted.json ] || exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add reels_posted.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Reels: опубликован очередной ролик"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done
+          git pull --rebase origin main
+          python3 scripts/instagram_reel.py
