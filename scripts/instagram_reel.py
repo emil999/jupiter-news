@@ -44,11 +44,52 @@ def slot_for(now):
     return moscow.date() if moscow.hour >= 12 else moscow.date() - timedelta(days=1)
 
 
+# Разовая замена озвучки по запросу 12 декабря. Привязка к исходному
+# ID Instagram и к конкретной метке исключает повтор при ретрае или кроне.
+REISSUE_ID = "wb-utsenka-termos-porog"
+REISSUE_MEDIA = "18112628354215638"
+REISSUE_DAY = "2026-12-11"
+REISSUE_MARK = "2026-12-12T14:24:17Z"
+
+
+def voice_reissue(now, history):
+    if (slot_for(now) != date(2026, 12, 12) or now.astimezone(MSK).date() != date(2026, 12, 12)
+            or os.environ.get("GITHUB_EVENT_NAME") != "push"
+            or os.environ.get("GITHUB_REF") != "refs/heads/main"):
+        return None
+    old = history.get(REISSUE_ID, {})
+    if old.get("media_id") != REISSUE_MEDIA or old.get("publish_on") != REISSUE_DAY:
+        return None
+    marker = Path(".github/instagram-reel-run")
+    if marker.read_text().strip() != REISSUE_MARK:
+        return None
+    trigger = subprocess.check_output(["git", "show", os.environ["GITHUB_SHA"] + ":" + str(marker)], text=True)
+    if trigger.strip() != REISSUE_MARK:
+        return None
+    return next(s for s in read_json(SCRIPTS, []) if s["id"] == REISSUE_ID
+                and s["publish_on"] == REISSUE_DAY and s["series"] == old["series"])
+
+
+def verify_reissue(ig_user, token, caption):
+    # Не выводим чужие публикации, тексты и данные доступа.
+    rows = graph("GET", ig_user + "/media", token,
+                 fields="id,caption,media_product_type", limit=50)["data"]
+    reels = {m["id"]: m.get("caption", "") for m in rows if m.get("media_product_type") == "REELS"}
+    for sid, mid in (("wb-utsenka-termos-porog", "18112628354215638"),
+                     ("wb-otkazy-hudi-zamery", "17920338282555451")):
+        print("::notice::Original", sid, "listed" if mid in reels else "not listed", flush=True)
+    if any(c.strip() == caption.strip() for c in reels.values()):
+        raise RuntimeError("Новая версия уже есть в ленте, сверьте журнал перед повтором")
+
+
 def next_script(now):
     slot = slot_for(now)
     if slot < START:
         return None
     history = read_json(PUBLICATIONS, {})
+    replacement = voice_reissue(now, history)
+    if replacement:
+        return replacement
     if any(slot_for(datetime.fromisoformat(row["published_at"])) == slot
            or row["publish_on"] == slot.isoformat() for row in history.values()):
         return None
@@ -163,6 +204,8 @@ def render_video(script):
 
 def prepare(script, slot, ig_user, token):
     caption = caption_for(script)
+    if script["id"] == REISSUE_ID:
+        verify_reissue(ig_user, token, caption)
     container = graph("POST", ig_user + "/media", token, media_type="REELS",
                       video_url=render_video(script), caption=caption,
                       share_to_feed="true", thumb_offset="2800")
@@ -267,10 +310,14 @@ def main():
     history = read_json(PUBLICATIONS, {})
     if scenario_id not in posted:
         posted.append(scenario_id)
+    previous = history.get(scenario_id)
     history[scenario_id] = {"media_id": media["id"], "published_at": media["timestamp"],
                             "series": pending["series"], "publish_on": pending["publish_on"]}
     if media.get("permalink"):
         history[scenario_id]["permalink"] = media["permalink"]
+    if scenario_id == REISSUE_ID and previous and previous.get("media_id") == REISSUE_MEDIA:
+        versions = previous.pop("previous_publications", [])
+        history[scenario_id]["previous_publications"] = [*versions, previous]
     write_json(POSTED, posted)
     write_json(PUBLICATIONS, history)
     PENDING.unlink()
