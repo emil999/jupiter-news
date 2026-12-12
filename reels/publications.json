@@ -1,10 +1,4 @@
 {
-  "kartochka-chehol-kod-modeli": {
-    "media_id": "18498136336128810",
-    "published_at": "2026-12-12T09:34:12+0000",
-    "series": "card",
-    "publish_on": "2026-12-12"
-  },
   "wb-utsenka-termos-porog": {
     "media_id": "18112628354215638",
     "published_at": "2026-12-12T11:16:00+0000",
@@ -25,6 +19,22 @@
         "publish_on": "2026-12-11",
         "permalink": "https://www.instagram.com/reel/Dg0QUzuh6-h/",
         "id": "kitay-etalon-ottenka"
+      }
+    ]
+  },
+  "wb-otkazy-hudi-zamery": {
+    "media_id": "17920338282555451",
+    "published_at": "2026-12-12T11:19:55+0000",
+    "series": "card",
+    "publish_on": "2026-12-12",
+    "permalink": "https://www.instagram.com/reel/Dg2LjSih1ig/",
+    "previous_publications": [
+      {
+        "media_id": "18498136336128810",
+        "published_at": "2026-12-12T09:34:12+0000",
+        "series": "card",
+        "publish_on": "2026-12-12",
+        "id": "kartochka-chehol-kod-modeli"
       }
     ]
   }
