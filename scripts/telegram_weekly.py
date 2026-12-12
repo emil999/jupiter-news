@@ -1,0 +1,209 @@
+"""Weekly Telegram digest. Only --publish can send, only for the current Moscow slot."""
+import argparse
+import html
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from telegram_bot import CHANNEL, BotRejected, Telegram
+
+MSK = ZoneInfo("Europe/Moscow")
+DRAFT = Path("telegram/weekly.json")
+STATE = Path("telegram/weekly_state.json")
+FEED = "https://t.me/s/" + CHANNEL[1:]
+BASE = "https://t.me/" + CHANNEL[1:] + "/"
+MONTH = ("января февраля марта апреля мая июня июля августа сентября октября ноября декабря").split()
+
+
+def monday(now):
+    today = now.astimezone(MSK).date()
+    return today - timedelta(days=today.weekday())
+
+
+def due(start, now):
+    local = now.astimezone(MSK)
+    return local.date() == start + timedelta(days=6) and local.hour >= 21
+
+
+def headline(start):
+    end = start + timedelta(days=6)
+    left = str(start.day)
+    if start.month != end.month:
+        left += " " + MONTH[start.month - 1]
+    if start.year != end.year:
+        left += " " + str(start.year)
+    return f"Главное для продавца · {left}–{end.day} {MONTH[end.month - 1]} {end.year}"
+
+
+def parse_feed(source):
+    for part in source.split(f'data-post="{CHANNEL[1:]}/')[1:]:
+        num = part.split('"', 1)[0]
+        stamp = re.search(r'<time\b[^>]*datetime="([^"]+)"', part)
+        body = re.search(r'<div class="tgme_widget_message_text\b[^"]*"[^>]*>(.*?)</div>', part, re.S)
+        if not (num.isdigit() and stamp):
+            continue
+        posted = datetime.fromisoformat(stamp[1]).astimezone(MSK)
+        text = html.unescape(re.sub(r"<[^>]*>", " ", body[1])) if body else ""
+        yield int(num), posted, " ".join(text.split())
+
+
+def get_page(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; JupiterAgency/1.0; +https://jupiteragency.ru/)"})
+    with urllib.request.urlopen(req, timeout=20) as response:
+        return response.read(4_000_000).decode("utf-8")
+
+
+def sources(start, fetch=get_page):
+    """Use actual message timestamps. Stop at Monday or when Telegram runs out of history."""
+    posts = {}
+    before = None
+    for _ in range(6):
+        url = FEED if before is None else f"{FEED}?before={before}"
+        page = list(parse_feed(fetch(url)))
+        if not page or (before is not None and min(p[0] for p in page) >= before):
+            raise RuntimeError("Не удалось прочитать историю канала " + FEED)
+        for num, stamp, body in page:
+            if start <= stamp.date() < start + timedelta(days=7) and body:
+                posts[num] = {"time": stamp.isoformat(), "text": body}
+        before = min(p[0] for p in page)
+        if before == 1 or min(p[1].date() for p in page) < start:
+            break
+    return posts
+
+
+def field(value):
+    if not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value:
+        raise ValueError("Нужна непустая строка без переносов")
+    value = value.strip()
+    if re.search(r"https?://|\bt\.me/|www\.", value, re.I):
+        raise ValueError("Ссылки на посты формируются только по post_id")
+    return html.escape(value, quote=False)
+
+
+def render(doc, posts=None):
+    start = date.fromisoformat(doc["week_start"])
+    items = doc["items"]
+    if start.weekday() or start.isoformat() != doc["week_start"]:
+        raise ValueError("week_start должен быть понедельником в формате ГГГГ-ММ-ДД")
+    if not isinstance(items, list) or len(items) != 5:
+        raise ValueError("Нужно пять тем")
+    parts = [f"<b>{headline(start)}</b>", field(doc["lead"])]
+    seen, titles = set(), set()
+    for item in items:
+        num = item["post_id"]
+        title = field(item["title"])
+        if type(num) is not int or num <= 0 or num in seen or title.casefold() in titles:
+            raise ValueError("Повтор темы или неверный post_id")
+        if posts is not None:
+            if num not in posts or posts[num]["text"].startswith("Главное для продавца ·"):
+                raise ValueError(f"Нет исходного поста {num} в канале за неделю {start}")
+        seen.add(num)
+        titles.add(title.casefold())
+        parts.append(f'<b><a href="{BASE}{num}">{title}</a></b>\n{field(item["text"])}')
+    message = "\n\n".join(parts)
+    plain = html.unescape(re.sub(r"<[^>]*>", "", message))
+    if len(plain.encode("utf-16-le")) // 2 > 4096:
+        raise ValueError("Превышен лимит сообщения Telegram")
+    return message
+
+
+def git(*args):
+    subprocess.run(["git", *args], check=True)
+
+
+def save(state, key, record):
+    """Push a pending reservation before contacting sendMessage. Never force-push."""
+    state[key] = record
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    git("add", "--", str(STATE))
+    git("commit", "-m", f"Telegram weekly {key} {record['status']}", "--", str(STATE))
+    for attempt in range(3):
+        try:
+            git("push", "origin", "HEAD:main")
+            return
+        except subprocess.CalledProcessError:
+            if record["status"] == "pending" or attempt == 2:
+                raise
+            time.sleep(2)
+            git("pull", "--rebase", "origin", "main")
+
+
+def sent(key, message_id, state):
+    if type(message_id) is not int or message_id <= 0:
+        raise RuntimeError("Нужно проверить канал вручную, Telegram не вернул ID")
+    print(f"::notice::Ссылка на дайджест {BASE}{message_id}", flush=True)
+    save(state, key, {"status": "sent", "message_id": message_id})
+
+
+def publish(doc, state, clock=lambda: datetime.now(MSK)):
+    now = clock()
+    key = doc["week_start"]
+    start = date.fromisoformat(key)
+    if not due(start, now):
+        if due(monday(now), now):
+            raise RuntimeError("В очереди нет подборки за текущую неделю")
+        print("::notice::Сейчас нет выпуска на отправку.")
+        return
+    status = state.get(key, {}).get("status")
+    if status == "sent":
+        print(f"Выпуск уже отправлен {BASE}{state[key]['message_id']}")
+        return
+    posts = sources(start)
+    for num, post in posts.items():
+        if post["text"].startswith(headline(start)):
+            sent(key, num, state)
+            return
+    if key in state and status != "rejected":
+        raise RuntimeError("Выпуск уже зарезервирован, проверьте историю канала. Повтор заблокирован.")
+    message = render(doc, posts)
+    bot = Telegram()
+    chat_id = bot.verify()
+    save(state, key, {"status": "pending", "at": now.isoformat()})
+    if not due(start, clock()):
+        raise RuntimeError("Окно публикации уже закрыто")
+    try:
+        result = bot.call("sendMessage", chat_id=chat_id, text=message, parse_mode="HTML",
+                          link_preview_options={"is_disabled": True})
+    except BotRejected:
+        save(state, key, {"status": "rejected", "at": now.isoformat()})
+        raise
+    if result["chat"]["id"] != chat_id:
+        raise RuntimeError("Проверьте канал вручную, неожиданный chat_id")
+    sent(key, result["message_id"], state)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    for name in ("sources", "preview", "check", "publish"):
+        mode.add_argument("--" + name, action="store_true")
+    args = parser.parse_args()
+    now = datetime.now(MSK)
+    if args.sources:
+        for num, post in sorted(sources(monday(now)).items()):
+            print(BASE + str(num), post["time"], post["text"][:150])
+        return
+    doc = json.loads(DRAFT.read_text(encoding="utf-8"))
+    start = date.fromisoformat(doc["week_start"])
+    if args.publish:
+        state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.is_file() else {}
+        publish(doc, state)
+    elif args.preview:
+        print(render(doc))
+    else:
+        render(doc, sources(start))
+        print(f"::notice::Подтверждены пять ссылок на публикации {CHANNEL} за неделю {start}.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
+        print(f"::error::{error}")
+        sys.exit(1)

@@ -38,7 +38,9 @@ class Telegram:
             raise RuntimeError(f"Нет однозначного ответа Telegram на {method}") from None
         if result.get("ok") is False:
             code = result.get("error_code", "?")
-            raise BotRejected(f"Telegram отклонил {method}, код {code}")
+            if isinstance(code, int) and 400 <= code < 500:
+                raise BotRejected(f"Telegram отклонил {method}, код {code}")
+            raise RuntimeError(f"Нет подтверждения Telegram для {method}, код {code}")
         if result.get("ok") is not True or "result" not in result:
             raise RuntimeError(f"Неожиданный ответ Telegram на {method}")
         return result["result"]

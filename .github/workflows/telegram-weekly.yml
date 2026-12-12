@@ -1,25 +1,83 @@
 name: Telegram weekly digest
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: "Отправить выпуск, если наступило воскресное окно по Москве"
+        default: false
   push:
     branches: [main]
     paths:
       - ".github/workflows/telegram-weekly.yml"
       - "scripts/telegram_bot.py"
+      - "scripts/telegram_weekly.py"
+      - "scripts/test_telegram_weekly.py"
+      - "telegram/weekly.json"
+  schedule:
+    - cron: "7 17 * * 0"       # 20:07 MSK, collect public post links for the editor
+    - cron: "0,30 18,19 * * 0" # 21:00, 21:30, 22:00 and 22:30 MSK
+    - cron: "30 20 * * 0"      # 23:30 MSK
 
 permissions:
   contents: read
+
+concurrency:
+  group: telegram-weekly-main
+  cancel-in-progress: false
 
 jobs:
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      connected: ${{ steps.access.outputs.connected }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
+      - name: Test timing, links and duplicate protection offline
+        run: python3 -m unittest discover -s scripts -p 'test_telegram_weekly.py'
       - name: Check Telegram channel access without posting
+        id: access
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
-        run: python3 scripts/telegram_bot.py
+        run: |
+          python3 scripts/telegram_bot.py
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "connected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "### Telegram отключён. Добавьте TELEGRAM_BOT_TOKEN в Actions secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: List public posts for the current Moscow week
+        if: github.event.schedule == '7 17 * * 0'
+        run: python3 scripts/telegram_weekly.py --sources
+      - name: Validate the draft against the public channel
+        if: github.event_name != 'schedule'
+        run: python3 scripts/telegram_weekly.py --check
+
+  publish:
+    needs: verify
+    if: >-
+      needs.verify.outputs.connected == 'true' &&
+      ((github.event_name == 'schedule' && github.event.schedule != '7 17 * * 0') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+       (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Telegram weekly: ')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Publish once and save the Telegram message ID
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/telegram_weekly.py --publish
