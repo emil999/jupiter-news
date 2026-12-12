@@ -61,28 +61,33 @@ def persist(state, posted):
     checkpoint("Instagram: состояние ежедневного дайджеста", [STATE, POSTED])
 
 
-def square_jpeg(data):
-    """Read the dimensions from JPEG's start-of-frame segment without decoding pixels."""
-    if not isinstance(data, bytes) or len(data) > 8_000_000 or not data.startswith(b"\xff\xd8"):
-        return False
+def cover_format(data):
+    """Return a compatible ratio for a square or portrait JPEG, regardless of its filename."""
+    if (not isinstance(data, bytes) or len(data) > 8_000_000
+            or not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9")):
+        return None
     offset = 2
     while offset + 4 < len(data) and data[offset] == 0xff:
         while offset < len(data) and data[offset] == 0xff:
             offset += 1
         if offset + 3 > len(data):
-            return False
+            return None
         marker = data[offset]
         size = int.from_bytes(data[offset + 1:offset + 3], "big")
         if size < 2 or offset + 1 + size > len(data) or marker in (0xd9, 0xda):
-            return False
+            return None
         if 0xc0 <= marker <= 0xcf and marker not in (0xc4, 0xc8, 0xcc):
             if size < 8:
-                return False
+                return None
             h = int.from_bytes(data[offset + 4:offset + 6], "big")
             w = int.from_bytes(data[offset + 6:offset + 8], "big")
-            return h == w and w > 0
+            if w > 0 and w == h:
+                return "1:1"
+            if w > 0 and 5 * w == 4 * h:
+                return "4:5"
+            return None
         offset += 1 + size
-    return False
+    return None
 
 
 def transient(status):
@@ -95,10 +100,14 @@ def cover(post):
     if transient(status):
         time.sleep(1)
         status, data = http("GET", url, raw=True, timeout=12)
-    if status == 200 and square_jpeg(data):
-        return data
-    print(f"{post['id']}: квадратная JPEG-обложка пока недоступна (HTTP {status})")
-    return None
+    if status == 404:
+        print(f"{post['id']}: хостинг ещё не подготовил обложку (HTTP 404)")
+        return None
+    if status != 200:
+        raise ValueError(f"{post['id']}: обложка недоступна (HTTP {status})")
+    if not cover_format(data):
+        raise ValueError(f"{post['id']}: нужен JPEG 4:5 или 1:1 до 8 МБ, проверьте обложку")
+    return data
 
 
 def host_images(items):
@@ -116,7 +125,17 @@ def host_images(items):
     checkpoint("Instagram: обложки ежедневного дайджеста", [str(STORAGE)])
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    return [f"https://raw.githubusercontent.com/{repo}/{revision}/{STORAGE.as_posix()}/{quote(n)}" for n in names]
+    urls = [f"https://raw.githubusercontent.com/{repo}/{revision}/{STORAGE.as_posix()}/{quote(n)}" for n in names]
+    # The newly pushed revision may take a few seconds to reach the CDN.
+    for url in urls:
+        for attempt in range(6):
+            if http("HEAD", url, timeout=10)[0] == 200:
+                break
+            if attempt < 5:
+                time.sleep(3)
+        else:
+            raise RuntimeError(f"GitHub пока не отдаёт слайд {url.rsplit('/', 1)[-1]}")
+    return urls
 
 
 class MissingContainer(RuntimeError):
@@ -265,10 +284,30 @@ def digest_caption(day, posts, details=True):
     return format_caption()
 
 
+def digest_in_feed(recent, day, last):
+    header = DIGEST_PREFIX + day.strftime("%d.%m.%Y")
+    for row in recent:
+        caption = (row.get("caption") or "").strip()
+        if not caption.startswith(DIGEST_PREFIX):
+            continue
+        if caption.splitlines()[0].strip() == header:
+            return True
+        # A confirmed makeup for yesterday must not consume this evening's slot.
+        # Only exempt that exact media ID. Unrecognized digests still block a repeat.
+        if (row.get("id") and row["id"] == last.get("media_id")
+                and last.get("day") != day.isoformat() and last.get("published_on") == day.isoformat()):
+            continue
+        if utc_timestamp(row["timestamp"]).astimezone(MSK).date() == day:
+            return True
+    return False
+
+
 def confirm(state, posted, pending, day, media_id=None):
     state.pop("pending", None)
     state["last_digest"] = {"day": day.isoformat(), "ids": pending["ids"],
                             "media_id": media_id, "creation_id": pending["creation_id"]}
+    if pending.get("makeup"):
+        state["last_digest"].update(day=pending["day"], published_on=day.isoformat())
     posted.extend(pid for pid in pending["ids"] if pid not in posted)
     persist(state, posted)
 
@@ -278,10 +317,20 @@ def run(now, graph):
     live = now is None
     now = datetime.now(MSK) if live else now.astimezone(MSK)
     day = now.date()
+    makeup = (os.environ.get("JUPITER_MAKEUP") == "2026-12-11"
+              and os.environ.get("GITHUB_EVENT_NAME") == "push"
+              and os.environ.get("GITHUB_REF") == "refs/heads/main")
+    if makeup:
+        if day != date(2026, 12, 12) or now.time() >= START:
+            return
+        day -= timedelta(days=1)
     state = load_json(STATE, {})
     posted = load_json(POSTED, [])
     pending = state.get("pending")
-    in_window = day >= LAUNCH and now.time() >= START
+    if makeup and (state.get("last_digest", {}).get("day", "") >= day.isoformat() or
+                   (pending and not pending.get("makeup"))):
+        return
+    in_window = day >= LAUNCH and (makeup or now.time() >= START)
     if not pending and (not in_window or state.get("last_digest", {}).get("day") == day.isoformat()):
         return
 
@@ -289,8 +338,6 @@ def run(now, graph):
     if pending:
         since = min(since, datetime.combine(date.fromisoformat(pending["day"]), wall_time.min, MSK))
     recent = graph.recent(since)
-    today_on_feed = any((row.get("caption") or "").startswith(DIGEST_PREFIX) and
-                        utc_timestamp(row["timestamp"]).astimezone(MSK).date() == day for row in recent)
     if pending:
         match = next((row for row in recent if row.get("caption") == pending["caption"]), None)
         if match:
@@ -341,32 +388,58 @@ def run(now, graph):
                 print(f"Ожидание результата предыдущего дайджеста ({code})")
                 return
 
-    if not in_window or today_on_feed or state.get("last_digest", {}).get("day") == day.isoformat():
+    last = state.get("last_digest", {})
+    if not in_window or last.get("day") == day.isoformat() or digest_in_feed(recent, day, last):
         return
     if not pending:
         posts = candidates(now, set(posted))
+        if makeup:
+            eligible = {
+                "2026-12-10-china-tochka-optovye-zakupki",
+                "2026-12-11-ozon-arenda-skladov",
+                "2026-12-11-china-figurki-kozy",
+                "2026-12-11-vciom-remont-malye-goroda",
+                "2026-12-11-china-tkanevyi-fotofon",
+            }
+            posts = [p for p in posts if p["id"] in eligible
+                     and utc_timestamp(p["created_at"]).astimezone(MSK).date() <= day]
         legacy_heads = {(row.get("caption") or "")[:120] for row in recent}
         recovered = [post["id"] for post in posts if legacy_caption(post)[:120] in legacy_heads]
         if recovered:
             posted.extend(recovered)
             persist(state, posted)
-        items = []
-        articles = []
+        groups = {}
+        invalid = 0
         for post in posts:
             if post["id"] in recovered:
                 continue
-            if len(digest_caption(day, articles + [post], details=False)) > 2200:
-                print(f"{post['id']}: заголовок и источник не помещаются в подпись")
+            try:
+                data = cover(post)
+            except ValueError as exc:
+                print(f"::warning::{exc}")
+                invalid += 1
                 continue
-            data = cover(post)
-            if data is not None:
-                articles.append(post)
-                items.append((post, data))
-                if len(items) == MAX_SLIDES:
-                    break
-        if not items:
-            print("Готовых непроведённых материалов нет")
+            if data is None:
+                continue
+            # Keep one aspect ratio so Instagram won't crop text, logos or sources.
+            items = groups.setdefault(cover_format(data), [])
+            if len(digest_caption(day, [p for p, _ in items] + [post], details=False)) > 2200:
+                print(f"::warning::{post['id']}: заголовок и источник не помещаются в подпись")
+                invalid += 1
+                continue
+            items.append((post, data))
+            if len(items) == MAX_SLIDES:
+                break
+        if not groups or not any(groups.values()):
+            if invalid:
+                raise RuntimeError(f"Дайджест не опубликован. Отклонено материалов: {invalid}")
+            print("Нет новых материалов с готовыми обложками")
             return
+        ratio, items = max(groups.items(), key=lambda pair: len(pair[1]))
+        if makeup and len(items) < 2:
+            raise RuntimeError("Для перевыпуска нужна карусель минимум из двух слайдов")
+        articles = [post for post, _ in items]
+        print(f"Обложек в выпуске: {len(articles)}, формат {ratio}")
         caption = digest_caption(day, articles)
         urls = host_images(items)
         # Committing the images can rebase onto a newer main. Never overwrite another
@@ -377,20 +450,36 @@ def run(now, graph):
         cid = create_container(graph, urls, caption)
         pending = {"day": day.isoformat(), "ids": [p["id"] for p in articles], "caption": caption, "creation_id": cid,
                    "prepared_at": now.isoformat()}
+        if makeup:
+            pending["makeup"] = True
         state["pending"] = pending
         # The parent ID must be durably on origin/main before any media_publish attempt.
         persist(state, posted)
 
     cid = pending["creation_id"]
     wait_ready(graph, [cid])
-    if live and datetime.now(MSK).date() != day:
+    submit_time = datetime.now(MSK) if live else now
+    if submit_time.date() != now.date() or (makeup and submit_time.time() >= START):
         print("Наступил следующий московский день, дайджест отложен")
         return
     media_id = graph.publish(cid)
     if not media_id:
         raise RuntimeError("Instagram не подтвердил идентификатор публикации")
-    confirm(state, posted, pending, day, media_id)
+    confirm(state, posted, pending, submit_time.date(), media_id)
     print(f"Дайджест за {day} опубликован: {media_id}, материалов: {len(pending['ids'])}")
+    try:
+        # The receipt is already committed. A delayed metadata lookup is never a reason to repost.
+        fields = "id,media_type,permalink,timestamp"
+        if len(pending["ids"]) > 1:
+            fields += ",children{id}"
+        result = graph.request("GET", media_id, {"fields": fields})
+        slides = len(result.get("children", {}).get("data", [])) or 1
+        print(f"::notice::Instagram {result['media_type']}, слайдов: {slides}, "
+              f"{result['timestamp']} {result['permalink']}")
+        if slides != len(pending["ids"]):
+            print("::warning::Проверьте количество слайдов в опубликованном дайджесте")
+    except (RuntimeError, ValueError, KeyError):
+        print("::warning::Публикация подтверждена, но ссылка пока не получена")
 
 
 def main():
