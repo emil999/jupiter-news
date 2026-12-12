@@ -44,38 +44,11 @@ def slot_for(now):
     return moscow.date() if moscow.hour >= 12 else moscow.date() - timedelta(days=1)
 
 
-# Два согласованных перевыпуска 12 декабря. Один push — один выпуск.
-REISSUES = {
-    "wb-utsenka-termos-porog": ("kitay-etalon-ottenka", "17987774103128852", "2026-12-11"),
-    "wb-otkazy-hudi-zamery": ("kartochka-chehol-kod-modeli", "18498136336128810", "2026-12-12"),
-}
-
-
-def reissue(now, history):
-    if (now.astimezone(MSK).date() != date(2026, 12, 12)
-            or os.environ.get("GITHUB_EVENT_NAME") != "push"):
-        return None
-    posted = set(read_json(POSTED, [])) | history.keys()
-    for current, (old, original, day) in REISSUES.items():
-        if current in posted:
-            continue
-        if history.get(old, {}).get("media_id") != original or history[old]["publish_on"] != day:
-            return None
-        if any(k != old and row["publish_on"] == day for k, row in history.items()):
-            return None
-        return next((s for s in read_json(SCRIPTS, []) if s["id"] == current
-                     and s.get("publish_on") == day and s["series"] == series_for(date.fromisoformat(day))), None)
-    return None
-
-
 def next_script(now):
     slot = slot_for(now)
     if slot < START:
         return None
     history = read_json(PUBLICATIONS, {})
-    replacement = reissue(now, history)
-    if replacement:
-        return replacement
     if any(slot_for(datetime.fromisoformat(row["published_at"])) == slot
            or row["publish_on"] == slot.isoformat() for row in history.values()):
         return None
@@ -298,12 +271,6 @@ def main():
                             "series": pending["series"], "publish_on": pending["publish_on"]}
     if media.get("permalink"):
         history[scenario_id]["permalink"] = media["permalink"]
-    if scenario_id in REISSUES:
-        old, original, day = REISSUES[scenario_id]
-        if history.get(old, {}).get("media_id") == original:
-            previous = history.pop(old)
-            versions = previous.pop("previous_publications", [])
-            history[scenario_id]["previous_publications"] = [*versions, dict(previous, id=old)]
     write_json(POSTED, posted)
     write_json(PUBLICATIONS, history)
     PENDING.unlink()

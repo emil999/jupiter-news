@@ -53,3 +53,7 @@ body{background:radial-gradient(ellipse at 87% 1%,#4a291d,transparent 52%),#1111
 .view-close .answer b{margin-top:25px;color:#19181b;letter-spacing:-.045em}
 .view-close .answer div{font-size:54px}
 .view-close .headline b{color:#fff}.view-close .take{color:#ffc19a}
+.view-cover .studio:is(.mug,.sofa,.tote,.book,.box) .object{width:60%;left:0}
+.view-cover .studio:is(.sofa,.box) .object{top:1%;width:58%}
+.view-cover .studio:is(.mug,.tote,.book) .ticket b{font-size:64px}
+.view-cover .studio:is(.mug,.tote,.book) .ticket{right:3%}
