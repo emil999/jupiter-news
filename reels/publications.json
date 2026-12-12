@@ -1,23 +1,31 @@
 {
-  "kitay-etalon-ottenka": {
-    "media_id": "17987774103128852",
-    "published_at": "2026-12-11T17:23:09+0000",
+  "kartochka-chehol-kod-modeli": {
+    "media_id": "18498136336128810",
+    "published_at": "2026-12-12T09:34:12+0000",
+    "series": "card",
+    "publish_on": "2026-12-12"
+  },
+  "wb-utsenka-termos-porog": {
+    "media_id": "18112628354215638",
+    "published_at": "2026-12-12T11:16:00+0000",
     "series": "china",
     "publish_on": "2026-12-11",
+    "permalink": "https://www.instagram.com/reel/Dg2LGe2BNN5/",
     "previous_publications": [
       {
         "media_id": "17925126753533061",
         "published_at": "2026-12-11T17:02:22+0000",
         "series": "china",
         "publish_on": "2026-12-11"
+      },
+      {
+        "media_id": "17987774103128852",
+        "published_at": "2026-12-11T17:23:09+0000",
+        "series": "china",
+        "publish_on": "2026-12-11",
+        "permalink": "https://www.instagram.com/reel/Dg0QUzuh6-h/",
+        "id": "kitay-etalon-ottenka"
       }
-    ],
-    "permalink": "https://www.instagram.com/reel/Dg0QUzuh6-h/"
-  },
-  "kartochka-chehol-kod-modeli": {
-    "media_id": "18498136336128810",
-    "published_at": "2026-12-12T09:34:12+0000",
-    "series": "card",
-    "publish_on": "2026-12-12"
+    ]
   }
 }
