@@ -46,10 +46,10 @@ def slot_for(now):
 
 # Разовая замена озвучки по запросу 12 декабря. Привязка к исходному
 # ID Instagram и к конкретной метке исключает повтор при ретрае или кроне.
-REISSUE_ID = "wb-utsenka-termos-porog"
-REISSUE_MEDIA = "18112628354215638"
-REISSUE_DAY = "2026-12-11"
-REISSUE_MARK = "2026-12-12T14:24:17Z"
+REISSUE_ID = "wb-otkazy-hudi-zamery"
+REISSUE_MEDIA = "17920338282555451"
+REISSUE_DAY = "2026-12-12"
+REISSUE_MARK = "2026-12-12T14:30:07Z"
 
 
 def voice_reissue(now, history):
@@ -323,6 +323,22 @@ def main():
     PENDING.unlink()
     commit_and_push("Reels: опубликован " + scenario_id, POSTED, PUBLICATIONS, PENDING)
     print("::notice::Reels опубликован: " + scenario_id)
+    if scenario_id == REISSUE_ID:
+        # После фиксации результата сверяем только два выпуска. Сбой чтения
+        # не меняет статус публикации и не приводит к новой отправке.
+        try:
+            for attempt in range(3):
+                recent = graph("GET", ig_user + "/media", token, fields="id", limit=50)["data"]
+                visible = {m["id"] for m in recent}
+                if media["id"] in visible:
+                    break
+                time.sleep(6)
+            for key, old in (("wb-utsenka-termos-porog", "18112628354215638"),
+                             ("wb-otkazy-hudi-zamery", "17920338282555451")):
+                print("::notice::Pair check", key, "new", history[key]["media_id"] in visible, "prior", old in visible)
+        except Exception:
+            print("::warning::Не удалось сверить видимость двух версий после публикации.")
+
 
 
 if __name__ == "__main__":
