@@ -10,6 +10,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from music import make_track
+from study import CUTS, study_html
 from voiceover import MIX_FILTER, OUTRO_DURATION, render_voiceover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,11 @@ e = lambda s: html.escape(str(s))
 
 def layout(scenes):
     """Раскладывает сцены по времени: CTA и концовка фиксированы, остальное делится между сценами."""
+    if any(s["type"] == "study" for s in scenes):
+        if (len(scenes) != len(CUTS) - 1 or CUTS[-1] != TOTAL - OUTRO_DURATION
+                or any(s["type"] != "study" for s in scenes)):
+            raise ValueError("Разбор состоит из шести сцен study")
+        return list(zip(scenes, CUTS, CUTS[1:])), CUTS[-1]
     fixed = {"hook": 3.6, "bars": 5.6, "cta": 1.8}
     flex = [i for i, s in enumerate(scenes) if s["type"] in ("list", "visual")]
     if not flex:
@@ -98,10 +104,13 @@ def scene_html(s, t0, t1):
 def build_html(script):
     timed, t_end = layout(script["scenes"])
     logo = "data:image/png;base64," + base64.b64encode(open(os.path.join(ASSETS, "cover-logo.png"), "rb").read()).decode()
-    body = "".join(scene_html(s, t0, t1) for s, t0, t1 in timed)
+    body = "".join(study_html(s, i, t0, t1) if s["type"] == "study" else scene_html(s, t0, t1)
+                   for i, (s, t0, t1) in enumerate(timed))
     body += f'''<div class="sc" style="align-items:flex-start"><div class="a" data-in="{t_end:.2f}" data-out="99">
 <img class="logo" src="{logo}" alt=""><div class="m" style="margin-top:24px;font-size:84px">Jupiter Agency</div></div></div>'''
     css = (Path(HERE) / "style.css").read_text(encoding="utf-8")
+    if script["scenes"][0]["type"] == "study":
+        css += (Path(HERE) / "study.css").read_text(encoding="utf-8")
     for filename in ("onest-medium.ttf", "onest-bold.ttf"):
         font = base64.b64encode((Path(ASSETS) / filename).read_bytes()).decode("ascii")
         css = css.replace(f"ASSETS/{filename}", f"data:font/ttf;base64,{font}")
@@ -131,7 +140,7 @@ async def frames(page_html, d):
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 1080, "height": 1920})
         await pg.set_content(page_html)
-        await pg.evaluate("async () => {await document.fonts.ready; await Promise.all(Array.from(document.images, i => i.decode()));}")
+        await pg.evaluate("async () => {await document.fonts.load('700 50px Onest'); await document.fonts.load('500 50px Onest'); await document.fonts.ready; sizeStudies(); await Promise.all(Array.from(document.images, i => i.decode()));}")
         await pg.wait_for_function("() => Array.from(document.querySelectorAll('video')).every(v => v.error || v.readyState >= 2)", timeout=30000)
         if await pg.evaluate("() => Array.from(document.querySelectorAll('video')).some(v => v.error || !Number.isFinite(v.duration) || v.duration <= 0)"):
             raise ValueError("Не удалось декодировать видеозапись для сцены visual")
