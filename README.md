@@ -72,13 +72,19 @@ GitHub Action `.github/workflows/fetch-feeds.yml` каждые 2 часа ска
 
 Для `art` используйте только существующие рисунки из `product` в `reels/study.py`. Проверьте, что замер и содержимое каждого кадра совпадают с репликой. Исходные форматы сцен остаются доступны в отдельных сценариях. Сцена `visual` принимает `src` (путь в `reels/assets/` или `threads/img/`), `title`, `alt` и необязательную подпись `note`. Поддерживаются PNG, JPEG, WebP, MP4 и WebM. Короткий призыв для финального кадра задаётся в `cta.text`.
 
-Русскую озвучку синтезирует локальный Piper голосом «Ирина». Каждая реплика в массиве `voiceover` содержит `at` (секунды от начала ролика) и `text`; необязательный `caption` задаёт титр с обычным написанием чисел и единиц. Музыка приглушается под речь. Рендер проверяет длину реплик и наличие голосовой дорожки. Для локального просмотра используйте Python 3.12, FFmpeg и Chromium:
+Озвучку на русском языке готовит локальная модель [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) с женским голосом F2 (первый вариант в пробе). Используем фиксированную версию модели, проверяем SHA-256 файлов, ключи для синтеза не нужны. По [условиям лицензии OpenRAIL, приложение A, пункт e](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE) в кадрах `study` и в подписи есть пометка об озвучке с помощью ИИ.
+
+У реплики в `voiceover` есть время старта `at` в секундах и текст `text`. Суммы, проценты и единицы пишите в речи словами, в субтитрах `caption` оставляйте цифры. Например, для речи «Сколько сэкономим? Девять тысяч шестьсот рублей» подойдёт титр «Сколько сэкономим? 9 600 ₽». Подсказки для произношения применяются только при синтезе. Для повторяемой интонации можно указать целочисленный `seed`.
+
+Оставляйте место для паузы перед длинной суммой. После каждой реплики до следующей нужно как минимум 0,27 секунды тишины. При нехватке времени сборка остановится с номером фразы. Сократите её и прослушайте ещё раз. Для локальной проверки нужны Python 3.12, FFmpeg и Chromium.
 
 ```bash
 python3 -m pip install playwright -r reels/requirements-voice.txt
 python3 -m playwright install chromium
-bash reels/setup_voice.sh /tmp/piper-irina
-PIPER_MODEL=/tmp/piper-irina/ru_RU-irina-medium.onnx python3 reels/render.py wb-utsenka-termos-porog /tmp/utsenka.mp4
+export SUPERTONIC_DIR=/tmp/supertonic3-f2
+bash reels/setup_voice.sh "$SUPERTONIC_DIR"
+python3 reels/check_voice.py
+python3 reels/render.py wb-divan-proem /tmp/divan.mp4
 ```
 
 Файл для просмотра содержит переключаемые русские субтитры. Для отправки в Instagram издатель использует `--instagram` и проверяет MP4 с видеопотоком H.264 и озвученной стереодорожкой AAC.

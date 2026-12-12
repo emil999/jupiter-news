@@ -81,8 +81,8 @@ def caption_for(script):
     parts = [script["caption"]]
     if not script.get("series"):
         parts.append(BOT_CTA)
-    parts.append(TAGS)
-    return "\n\n".join(parts)[:2200]
+    footer = "\n\nОзвучка создана с помощью ИИ.\n\n" + TAGS
+    return "\n\n".join(parts)[:2200 - len(footer)].rstrip() + footer
 
 
 def commit_and_push(message, *paths):

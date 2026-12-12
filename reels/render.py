@@ -2,7 +2,7 @@
 
     python3 reels/render.py <id> <out.mp4> [--instagram]
 
-Нужны Playwright (Chromium), FFmpeg, Piper и путь к модели «Ирина» в PIPER_MODEL.
+Нужны Playwright (Chromium), FFmpeg, Supertonic 3 и каталог модели в SUPERTONIC_DIR.
 Озвучка берётся из voiceover сценария, фоновая музыка генерируется локально.
 """
 import argparse, asyncio, base64, html, json, os, subprocess, sys, tempfile

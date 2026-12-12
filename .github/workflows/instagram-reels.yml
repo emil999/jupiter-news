@@ -36,8 +36,8 @@ jobs:
       - uses: actions/cache@v4
         if: steps.slot.outputs.due == 'true'
         with:
-          path: ${{ runner.temp }}/piper-irina
-          key: piper-irina-${{ hashFiles('reels/setup_voice.sh') }}
+          path: ${{ runner.temp }}/supertonic3-f2
+          key: supertonic3-f2-${{ hashFiles('reels/setup_voice.sh') }}
       - name: Install renderer
         if: steps.slot.outputs.due == 'true'
         timeout-minutes: 15
@@ -49,7 +49,7 @@ jobs:
           done
           command -v ffmpeg
           python3 -m pip install -q playwright -r reels/requirements-voice.txt
-          bash reels/setup_voice.sh "$RUNNER_TEMP/piper-irina"
+          bash reels/setup_voice.sh "$RUNNER_TEMP/supertonic3-f2"
           for i in 1 2 3; do
             python3 -m playwright install --with-deps chromium && break
             if [ "$i" = 3 ]; then exit 1; fi
@@ -58,7 +58,7 @@ jobs:
       - name: Render and publish
         if: steps.slot.outputs.due == 'true'
         env:
-          PIPER_MODEL: ${{ runner.temp }}/piper-irina/ru_RU-irina-medium.onnx
+          SUPERTONIC_DIR: ${{ runner.temp }}/supertonic3-f2
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}

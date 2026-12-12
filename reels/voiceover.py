@@ -1,22 +1,26 @@
-"""Озвучка Reels голосом «Ирина» в Piper и русские субтитры с фактическим временем речи."""
+"""Локальная озвучка Supertonic 3 F2. Каждую реплику читаем в естественном темпе."""
+import json
 import math
 import os
-import subprocess
+import re
+import unicodedata
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
 
 RATE = 44100
-BETWEEN = 0.23
+BETWEEN = 0.27
 OUTRO_DURATION = 0.9
-MAX_TEMPO = 1.24
+STEPS = 12
 
-# Входы: 0 — видеокадры, 1 — музыка, 2 — речь, 3 — SRT.
+# Входы: видео, музыка, голос, опционально SRT. Не маскируем согласные музыкой.
 MIX_FILTER = (
-    "[1:a]volume=0.18[bed];"
-    "[2:a]highpass=f=65,loudnorm=I=-16:LRA=7:TP=-2,aresample=44100,"
+    "[1:a]volume=0.105[bed];"
+    "[2:a]highpass=f=70,equalizer=f=2900:t=q:w=1:g=1.6,"
+    "loudnorm=I=-16:LRA=8:TP=-2.3,aresample=44100,"
     "pan=stereo|c0=c0|c1=c0[vo];"
     "[bed][vo]amix=inputs=2:duration=first:normalize=0,"
     "alimiter=limit=0.89:level=false:latency=true[a]"
@@ -40,38 +44,119 @@ def validate_voiceover(script, duration):
         for field in ("text", "caption") if "caption" in cue else ("text",):
             if not isinstance(cue.get(field), str) or not cue[field].strip():
                 raise ValueError(f"{prefix}: требуется непустое поле {field}")
+        if any(c.isdigit() or c in "₽%$€№×÷<>/" for c in cue["text"]):
+            raise ValueError(f"{prefix}: произнесите числа и знаки словами, цифры оставьте в caption")
+        if type(cue.get("seed", 23)) is not int or cue.get("seed", 23) < 0:
+            raise ValueError(f"{prefix}: seed должен быть целым неотрицательным числом")
         previous = at
     return cues
 
 
-def fit_phrase(wav_path, available, label):
-    data = subprocess.check_output([
-        "ffmpeg", "-nostdin", "-v", "error", "-i", str(wav_path),
-        "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"
-    ])
-    sound = np.frombuffer(data, dtype="<f4")
-    indices = np.flatnonzero(np.abs(sound) > 0.003)
-    if not len(indices):
-        raise ValueError(f"{label}: Piper вернул пустую звуковую дорожку")
-    first = max(0, indices[0] - round(0.05 * RATE))
-    sound = sound[first:indices[-1] + round(0.10 * RATE)].copy()
-    tempo = len(sound) / available
-    if tempo >= MAX_TEMPO:
-        raise ValueError(f"{label}: сократите текст или сдвиньте следующую фразу "
-                         f"(речь {len(sound)/RATE:.2f} с, доступно {available/RATE:.2f} с)")
-    if tempo > 1:
-        data = subprocess.check_output([
-            "ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1",
-            "-i", "pipe:", "-af", f"atempo={min(MAX_TEMPO, tempo + 0.01):.4f}",
-            "-f", "f32le", "-"
-        ], input=sound.tobytes())
-        sound = np.frombuffer(data, dtype="<f4").copy()
+# Подсказки для конкретного русского пресета. Пишем слова и субтитры обычным
+# русским языком. Модель иногда разбивает «пятьдесят» на «пять» и «десять».
+PRONUNCIATION = {
+    "сорок": "со́рок",
+    "шестьсот": "шестьсо́т",
+    "пятьдесят": "пидеся́т",
+    "шестьдесят": "шесдеся́т",
+    "восемьдесят": "во́семьдесят",
+}
+
+
+def spoken_form(text):
+    def hint(match):
+        word = match.group()
+        value = PRONUNCIATION.get(word.lower())
+        if not value:
+            return word
+        return value.capitalize() if word[0].isupper() else value
+
+    return re.sub(r"\b[а-яА-ЯёЁ]+\b", hint, text)
+
+
+class RussianVoice:
+    """Инференс фиксированного пресета F2 на CPU без передачи текста внешнему сервису."""
+
+    def __init__(self, root):
+        import onnxruntime as ort
+
+        onnx = Path(root) / "onnx"
+        config = json.loads((onnx / "tts.json").read_text(encoding="utf-8"))
+        if config["ae"]["sample_rate"] != RATE:
+            raise ValueError("Неподходящая частота Supertonic")
+        factor = config["ttl"]["chunk_compress_factor"]
+        self.chunk = config["ae"]["base_chunk_size"] * factor
+        self.channels = config["ttl"]["latent_dim"] * factor
+        self.index = json.loads((onnx / "unicode_indexer.json").read_text(encoding="utf-8"))
+        style = json.loads((Path(root) / "voice_styles/F2.json").read_text(encoding="utf-8"))
+
+        def tensor(name):
+            item = style[name]
+            return np.array(item["data"], np.float32).reshape(item["dims"])
+
+        self.dp_style, self.style = tensor("style_dp"), tensor("style_ttl")
+        opt = ort.SessionOptions()
+        opt.intra_op_num_threads = 3
+        opt.inter_op_num_threads = 1
+
+        def session(name):
+            return ort.InferenceSession(str(onnx / f"{name}.onnx"), sess_options=opt,
+                                        providers=["CPUExecutionProvider"])
+
+        self.duration = session("duration_predictor")
+        self.encoder = session("text_encoder")
+        self.estimator = session("vector_estimator")
+        self.vocoder = session("vocoder")
+
+    def speak(self, text, seed=23):
+        plain = " ".join(spoken_form(text).split()).translate(str.maketrans({"—": "-", "–": "-", "…": "..."}))
+        # В словаре й и ё представлены буквой и комбинируемым знаком.
+        phrase = "<ru>" + unicodedata.normalize("NFKD", plain) + "</ru>"
+        if len(phrase) > 320:
+            raise ValueError("Слишком длинная реплика Supertonic")
+        for char in phrase:
+            if ord(char) >= len(self.index) or self.index[ord(char)] < 0:
+                raise ValueError(f"Недопустимый символ для озвучки: {char!r}")
+        ids = np.array([[self.index[ord(c)] for c in phrase]], np.int64)
+        mask = np.ones((1, 1, len(phrase)), np.float32)
+        inputs = {"text_ids": ids, "text_mask": mask}
+        seconds = float(self.duration.run(None, dict(inputs, style_dp=self.dp_style))[0][0])
+        if not 0 < seconds < 32:
+            raise ValueError("Проверьте длительность реплики")
+        emb = self.encoder.run(None, dict(inputs, style_ttl=self.style))[0]
+        samples = round(RATE * seconds)
+        frames = math.ceil(samples / self.chunk)
+        latent = np.random.default_rng(seed).standard_normal((1, self.channels, frames)).astype(np.float32)
+        args = dict(text_emb=emb, style_ttl=self.style, text_mask=mask,
+                    latent_mask=np.ones((1, 1, frames), np.float32),
+                    total_step=np.array([STEPS], np.float32))
+        for step in range(STEPS):
+            args.update(noisy_latent=latent, current_step=np.array([step], np.float32))
+            latent = self.estimator.run(None, args)[0]
+        return self.vocoder.run(None, {"latent": latent})[0].reshape(-1)[:samples]
+
+
+@lru_cache(maxsize=1)
+def load_voice(root):
+    if not root:
+        raise ValueError("Задайте SUPERTONIC_DIR с моделью Supertonic 3 и голосом F2")
+    return RussianVoice(root)
+
+
+def fit_phrase(sound, available, label):
+    # Срезаем только внешнюю тишину, сохраняем тихие окончания слов и паузы.
+    if not len(sound) or not np.isfinite(sound).all() or np.max(np.abs(sound)) < 0.001:
+        raise ValueError(f"{label}: нет звука")
+    sound = sound / np.max(np.abs(sound))
+    active = np.flatnonzero(np.abs(sound) > 0.018)
+    first = max(0, active[0] - round(0.09 * RATE))
+    sound = sound[first:active[-1] + round(0.14 * RATE)].copy()
     if len(sound) > available:
-        # atempo округляет длину по аудиофреймам. Убираем лишь конечную тишину.
-        if np.any(np.abs(sound[available:]) > 0.003):
-            raise ValueError(f"{label}: фраза не помещается после ускорения")
-        sound = sound[:available]
-    fade = min(round(0.01 * RATE), len(sound) // 2)
+        raise ValueError(f"{label}: сократите фразу или сдвиньте следующую "
+                         f"(речь {len(sound)/RATE:.2f} с, доступно {available/RATE:.2f} с)")
+    voiced = sound[np.abs(sound) > 0.014]
+    sound *= min(0.95, 0.15 / np.sqrt(np.mean(voiced ** 2)))
+    fade = min(round(0.014 * RATE), len(sound) // 2)
     if fade:
         sound[:fade] *= np.linspace(0, 1, fade)
         sound[-fade:] *= np.linspace(1, 0, fade)
@@ -87,26 +172,15 @@ def srt_time(sample):
 
 def render_voiceover(script, duration, directory):
     cues = validate_voiceover(script, duration)
-    model = os.environ.get("PIPER_MODEL", "")
-    if not model or not Path(model).is_file() or not Path(model + ".json").is_file():
-        raise ValueError("PIPER_MODEL должен указывать на файл модели «Ирина» .onnx с .onnx.json рядом")
-    from piper_tts import PiperVoice, SynthesisConfig
-
-    voice = PiperVoice.load(model)
-    settings = SynthesisConfig(length_scale=1.03, noise_scale=0.5, noise_w_scale=0.333,
-                               sentence_silence=0.15)
+    voice = load_voice(os.environ.get("SUPERTONIC_DIR"))
     directory = Path(directory)
     buffer = np.zeros(round(duration * RATE), dtype=np.float32)
     captions = []
-    phrase = directory / "phrase.wav"
     for i, cue in enumerate(cues):
         start = round(cue["at"] * RATE)
         stop = round((cues[i+1]["at"] - BETWEEN if i+1 < len(cues) else duration - OUTRO_DURATION) * RATE)
-        if stop <= start:
-            raise ValueError(f"{script['id']}, фраза {i+1}: недостаточно времени для озвучки")
-        with wave.open(str(phrase), "wb") as wav:
-            voice.synthesize_wav(cue["text"], wav, syn_config=settings)
-        sound = fit_phrase(phrase, stop - start, f"{script['id']}, фраза {i+1}")
+        raw = voice.speak(cue["text"], cue.get("seed", 23))
+        sound = fit_phrase(raw, stop - start, f"{script['id']}, фраза {i+1}")
         end = start + len(sound)
         buffer[start:end] = sound
         caption = " ".join(cue.get("caption", cue["text"]).split())

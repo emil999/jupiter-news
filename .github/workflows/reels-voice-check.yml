@@ -27,16 +27,16 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/piper-irina
-          key: piper-irina-${{ hashFiles('reels/setup_voice.sh') }}
+          path: ${{ runner.temp }}/supertonic3-f2
+          key: supertonic3-f2-${{ hashFiles('reels/setup_voice.sh') }}
       - name: Synthesize next Reel and verify subtitles
         env:
-          PIPER_MODEL: ${{ runner.temp }}/piper-irina/ru_RU-irina-medium.onnx
+          SUPERTONIC_DIR: ${{ runner.temp }}/supertonic3-f2
         run: |
           if ! command -v ffmpeg >/dev/null; then
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
           python3 -m pip install -q -r reels/requirements-voice.txt
-          bash reels/setup_voice.sh "$RUNNER_TEMP/piper-irina"
+          bash reels/setup_voice.sh "$RUNNER_TEMP/supertonic3-f2"
           python3 reels/check_voice.py

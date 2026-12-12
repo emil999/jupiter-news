@@ -175,5 +175,5 @@ def study_html(s, index, t0, t1):
         <div class="headline"><div>{txt('title')}</div><b>{txt('accent')}</b></div>
         <div class="stage">{body}</div>
         <div class="take">{txt('foot')}</div>
-        <div class="ruler"><span>УЧЕБНЫЙ ПРИМЕР</span><span>0{index+1} / 06</span></div>
+        <div class="ruler"><span>УЧЕБНЫЙ ПРИМЕР · ОЗВУЧКА ИИ</span><span>0{index+1} / 06</span></div>
         </section>"""
