@@ -110,6 +110,20 @@ def cover(post):
     return data
 
 
+def detail_for(items):
+    """Use a prepared explainer only when its matching cover is the sole story."""
+    if len(items) != 1:
+        return None
+    post, data = items[0]
+    detail = Path("ig/digest-details") / (safe_id(post["id"]) + ".jpg")
+    if detail.is_file():
+        ratio = cover_format(detail.read_bytes())
+        if ratio and ratio == cover_format(data):
+            return detail
+        print(f"::warning::Пропущен дополнительный слайд {detail.name} с неподходящим форматом")
+    return None
+
+
 def host_images(items):
     STORAGE.mkdir(parents=True, exist_ok=True)
     names = []
@@ -125,7 +139,11 @@ def host_images(items):
     checkpoint("Instagram: обложки ежедневного дайджеста", [str(STORAGE)])
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    urls = [f"https://raw.githubusercontent.com/{repo}/{revision}/{STORAGE.as_posix()}/{quote(n)}" for n in names]
+    slides = [STORAGE / name for name in names]
+    detail = detail_for(items)
+    if detail is not None:
+        slides.append(detail)
+    urls = [f"https://raw.githubusercontent.com/{repo}/{revision}/{quote(path.as_posix())}" for path in slides]
     # The newly pushed revision may take a few seconds to reach the CDN.
     for url in urls:
         for attempt in range(6):
@@ -306,6 +324,8 @@ def confirm(state, posted, pending, day, media_id=None):
     state.pop("pending", None)
     state["last_digest"] = {"day": day.isoformat(), "ids": pending["ids"],
                             "media_id": media_id, "creation_id": pending["creation_id"]}
+    if "slide_count" in pending:
+        state["last_digest"]["slide_count"] = pending["slide_count"]
     if pending.get("makeup"):
         state["last_digest"].update(day=pending["day"], published_on=day.isoformat())
     posted.extend(pid for pid in pending["ids"] if pid not in posted)
@@ -427,7 +447,7 @@ def run(now, graph):
             return
         cid = create_container(graph, urls, caption)
         pending = {"day": day.isoformat(), "ids": [p["id"] for p in articles], "caption": caption, "creation_id": cid,
-                   "prepared_at": now.isoformat()}
+                   "prepared_at": now.isoformat(), "slide_count": len(urls)}
         state["pending"] = pending
         # The parent ID must be durably on origin/main before any media_publish attempt.
         persist(state, posted)
@@ -445,13 +465,14 @@ def run(now, graph):
     try:
         # The receipt is already committed. A delayed metadata lookup is never a reason to repost.
         fields = "id,media_type,permalink,timestamp"
-        if len(pending["ids"]) > 1:
+        expected = pending.get("slide_count", len(pending["ids"]))
+        if expected > 1:
             fields += ",children{id}"
         result = graph.request("GET", media_id, {"fields": fields})
         slides = len(result.get("children", {}).get("data", [])) or 1
         print(f"::notice::Instagram {result['media_type']}, слайдов: {slides}, "
               f"{result['timestamp']} {result['permalink']}")
-        if slides != len(pending["ids"]):
+        if slides != expected:
             print("::warning::Проверьте количество слайдов в опубликованном дайджесте")
     except (RuntimeError, ValueError, KeyError):
         print("::warning::Публикация подтверждена, но ссылка пока не получена")

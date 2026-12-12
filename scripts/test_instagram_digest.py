@@ -30,6 +30,17 @@ class DigestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 digest.cover(post)
 
+    def test_detail_only_with_matching_single_cover(self):
+        items = [({"id": "test"}, jpeg_header(1080, 1350))]
+        self.assertIsNone(digest.detail_for(items + items))
+        with patch.object(digest.Path, "is_file", return_value=False):
+            self.assertIsNone(digest.detail_for(items))
+        with patch.object(digest.Path, "is_file", return_value=True):
+            with patch.object(digest.Path, "read_bytes", return_value=jpeg_header(1080, 1350)):
+                self.assertEqual(str(digest.detail_for(items)), "ig/digest-details/test.jpg")
+            with patch.object(digest.Path, "read_bytes", return_value=jpeg_header(1080, 1080)):
+                self.assertIsNone(digest.detail_for(items))
+
     def test_missed_edition_does_not_consume_new_day(self):
         day = date(2026, 12, 12)
         yesterday = date(2026, 12, 11)
