@@ -18,7 +18,10 @@ DRAFT = Path("telegram/weekly.json")
 STATE = Path("telegram/weekly_state.json")
 FEED = "https://t.me/s/" + CHANNEL[1:]
 BASE = "https://t.me/" + CHANNEL[1:] + "/"
-MONTH = ("января февраля марта апреля мая июня июля августа сентября октября ноября декабря").split()
+HEADLINE = "Главное для селлеров за неделю"
+NEWS = "https://jupiteragency.ru/novosti/"
+CALC = "https://jupiteragency.ru/kalkulyator-yunit-ekonomiki/"
+FORWARD = "Перешлите дайджест коллеге-селлеру, если было полезно."
 
 
 def monday(now):
@@ -29,16 +32,6 @@ def monday(now):
 def due(start, now):
     local = now.astimezone(MSK)
     return local.date() == start + timedelta(days=6) and local.hour >= 21
-
-
-def headline(start):
-    end = start + timedelta(days=6)
-    left = str(start.day)
-    if start.month != end.month:
-        left += " " + MONTH[start.month - 1]
-    if start.year != end.year:
-        left += " " + str(start.year)
-    return f"Главное для продавца · {left}–{end.day} {MONTH[end.month - 1]} {end.year}"
 
 
 def parse_feed(source):
@@ -91,9 +84,9 @@ def render(doc, posts=None):
     items = doc["items"]
     if start.weekday() or start.isoformat() != doc["week_start"]:
         raise ValueError("week_start должен быть понедельником в формате ГГГГ-ММ-ДД")
-    if not isinstance(items, list) or len(items) != 5:
-        raise ValueError("Нужно пять тем")
-    parts = [f"<b>{headline(start)}</b>", field(doc["lead"])]
+    if not isinstance(items, list) or len(items) != 8:
+        raise ValueError("Нужно восемь новостей")
+    lines = []
     seen, titles = set(), set()
     for item in items:
         num = item["post_id"]
@@ -101,12 +94,16 @@ def render(doc, posts=None):
         if type(num) is not int or num <= 0 or num in seen or title.casefold() in titles:
             raise ValueError("Повтор темы или неверный post_id")
         if posts is not None:
-            if num not in posts or posts[num]["text"].startswith("Главное для продавца ·"):
+            if num not in posts or posts[num]["text"].startswith(HEADLINE):
                 raise ValueError(f"Нет исходного поста {num} в канале за неделю {start}")
+        if seen and num >= min(seen):
+            raise ValueError("Разместите посты от новых к старым")
         seen.add(num)
         titles.add(title.casefold())
-        parts.append(f'<b><a href="{BASE}{num}">{title}</a></b>\n{field(item["text"])}')
-    message = "\n\n".join(parts)
+        lines.append(f'• <a href="{BASE}{num}">{title}</a>')
+    footer = (f'Все новости: <a href="{NEWS}">jupiteragency.ru/novosti</a>\n'
+              f'Посчитать прибыль с продажи: <a href="{CALC}">калькулятор юнит-экономики</a>')
+    message = "\n\n".join([f"<b>{HEADLINE}</b>", "\n".join(lines), footer, FORWARD])
     plain = html.unescape(re.sub(r"<[^>]*>", "", message))
     if len(plain.encode("utf-16-le")) // 2 > 4096:
         raise ValueError("Превышен лимит сообщения Telegram")
@@ -156,7 +153,7 @@ def publish(doc, state, clock=lambda: datetime.now(MSK)):
         return
     posts = sources(start)
     for num, post in posts.items():
-        if post["text"].startswith(headline(start)):
+        if post["text"].startswith(HEADLINE):
             sent(key, num, state)
             return
     if key in state and status != "rejected":
@@ -198,7 +195,7 @@ def main():
         print(render(doc))
     else:
         render(doc, sources(start))
-        print(f"::notice::Подтверждены пять ссылок на публикации {CHANNEL} за неделю {start}.")
+        print(f"::notice::Подтверждены восемь ссылок на публикации {CHANNEL} за неделю {start}.")
 
 
 if __name__ == "__main__":

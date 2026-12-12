@@ -20,10 +20,10 @@ class Fixture:
         self.start = date(2026, 12, 7)
         self.key = self.start.isoformat()
         self.issue = {
-            "week_start": self.key, "lead": "Маржа < 10% & расходы",
-            "items": [{"title": f"Тема {n}", "post_id": n, "text": "Расчёт"} for n in range(1, 6)],
+            "week_start": self.key,
+            "items": [{"title": f"Тема {n}", "post_id": n} for n in range(8, 0, -1)],
         }
-        self.posts = {i: {"text": "Источник"} for i in range(1, 6)}
+        self.posts = {i: {"text": "Источник"} for i in range(1, 9)}
         self.now = at("2026-12-13T21:00")
         self.state = {}
 
@@ -34,7 +34,7 @@ class WeeklyTests(Fixture, unittest.TestCase):
                                 ("2026-12-13T21:00", True), ("2026-12-13T23:59", True),
                                 ("2026-12-14T00:00", False), ("2026-12-20T21:00", False)):
             self.assertEqual(weekly.due(self.start, at(stamp)), expected)
-        self.assertIn("28 декабря 2026–3 января 2027", weekly.headline(date(2026, 12, 28)))
+        self.assertTrue(weekly.due(date(2026, 12, 28), at("2027-01-03T21:00")))
 
     def test_public_page_and_midnight(self):
         def row(num, stamp):
@@ -50,17 +50,33 @@ class WeeklyTests(Fixture, unittest.TestCase):
             weekly.sources(self.start, lambda url: "<html></html>")
 
     def test_message(self):
+        self.issue["items"][0]["title"] = "Маржа < 10% & расходы"
         result = weekly.render(self.issue, self.posts)
+        self.assertTrue(result.startswith("<b>Главное для селлеров за неделю</b>\n\n• "))
+        self.assertTrue(result.endswith(weekly.FORWARD))
+        self.assertIn('href="https://jupiteragency.ru/novosti/"', result)
+        self.assertIn('href="https://jupiteragency.ru/kalkulyator-yunit-ekonomiki/"', result)
+        self.assertEqual(result.count("• "), 8)
+        self.assertEqual(result.count("<a "), 10)
         self.assertIn("Маржа &lt; 10% &amp; расходы", result)
-        self.assertEqual(result.count("https://t.me/jupiteragency/"), 5)
+        self.assertEqual(result.count("https://t.me/jupiteragency/"), 8)
         for key, value in (("post_id", 9), ("post_id", 2), ("post_id", True), ("title", "Тема 2"),
-                           ("text", "https://example.org"), ("text", "🙋" * 2048), ("text", "")):
+                           ("title", "https://example.org"), ("title", "🙋" * 2048), ("title", "")):
             item = self.issue["items"][0]
             prev = item[key]
             with self.subTest(value=str(value)[:20]), self.assertRaises(ValueError):
                 item[key] = value
                 weekly.render(self.issue, self.posts)
             item[key] = prev
+
+    def test_requires_eight_news_newest_first(self):
+        self.issue["items"].reverse()
+        with self.assertRaisesRegex(ValueError, "новых к старым"):
+            weekly.render(self.issue, self.posts)
+        self.issue["items"].reverse()
+        self.issue["items"].pop()
+        with self.assertRaisesRegex(ValueError, "восемь"):
+            weekly.render(self.issue, self.posts)
 
     def test_telegram_server_error_is_ambiguous(self):
         with patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "123:abc"}):
@@ -112,7 +128,7 @@ class DeliveryTests(Fixture, unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "заблокирован"):
             self.run_issue()
         self.bot.call.assert_not_called()
-        self.posts[99] = {"text": weekly.headline(self.start) + " Подробнее"}
+        self.posts[99] = {"text": weekly.HEADLINE + " • Ссылка"}
         self.assertEqual(self.run_issue(), ["sent"])
         self.assertEqual(self.state[self.key]["message_id"], 99)
 
