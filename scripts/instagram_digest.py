@@ -317,20 +317,10 @@ def run(now, graph):
     live = now is None
     now = datetime.now(MSK) if live else now.astimezone(MSK)
     day = now.date()
-    makeup = (os.environ.get("JUPITER_MAKEUP") == "2026-12-11"
-              and os.environ.get("GITHUB_EVENT_NAME") == "push"
-              and os.environ.get("GITHUB_REF") == "refs/heads/main")
-    if makeup:
-        if day != date(2026, 12, 12) or now.time() >= START:
-            return
-        day -= timedelta(days=1)
     state = load_json(STATE, {})
     posted = load_json(POSTED, [])
     pending = state.get("pending")
-    if makeup and (state.get("last_digest", {}).get("day", "") >= day.isoformat() or
-                   (pending and not pending.get("makeup"))):
-        return
-    in_window = day >= LAUNCH and (makeup or now.time() >= START)
+    in_window = day >= LAUNCH and now.time() >= START
     if not pending and (not in_window or state.get("last_digest", {}).get("day") == day.isoformat()):
         return
 
@@ -393,16 +383,6 @@ def run(now, graph):
         return
     if not pending:
         posts = candidates(now, set(posted))
-        if makeup:
-            eligible = {
-                "2026-12-10-china-tochka-optovye-zakupki",
-                "2026-12-11-ozon-arenda-skladov",
-                "2026-12-11-china-figurki-kozy",
-                "2026-12-11-vciom-remont-malye-goroda",
-                "2026-12-11-china-tkanevyi-fotofon",
-            }
-            posts = [p for p in posts if p["id"] in eligible
-                     and utc_timestamp(p["created_at"]).astimezone(MSK).date() <= day]
         legacy_heads = {(row.get("caption") or "")[:120] for row in recent}
         recovered = [post["id"] for post in posts if legacy_caption(post)[:120] in legacy_heads]
         if recovered:
@@ -436,8 +416,6 @@ def run(now, graph):
             print("Нет новых материалов с готовыми обложками")
             return
         ratio, items = max(groups.items(), key=lambda pair: len(pair[1]))
-        if makeup and len(items) < 2:
-            raise RuntimeError("Для перевыпуска нужна карусель минимум из двух слайдов")
         articles = [post for post, _ in items]
         print(f"Обложек в выпуске: {len(articles)}, формат {ratio}")
         caption = digest_caption(day, articles)
@@ -450,22 +428,19 @@ def run(now, graph):
         cid = create_container(graph, urls, caption)
         pending = {"day": day.isoformat(), "ids": [p["id"] for p in articles], "caption": caption, "creation_id": cid,
                    "prepared_at": now.isoformat()}
-        if makeup:
-            pending["makeup"] = True
         state["pending"] = pending
         # The parent ID must be durably on origin/main before any media_publish attempt.
         persist(state, posted)
 
     cid = pending["creation_id"]
     wait_ready(graph, [cid])
-    submit_time = datetime.now(MSK) if live else now
-    if submit_time.date() != now.date() or (makeup and submit_time.time() >= START):
+    if live and datetime.now(MSK).date() != day:
         print("Наступил следующий московский день, дайджест отложен")
         return
     media_id = graph.publish(cid)
     if not media_id:
         raise RuntimeError("Instagram не подтвердил идентификатор публикации")
-    confirm(state, posted, pending, submit_time.date(), media_id)
+    confirm(state, posted, pending, day, media_id)
     print(f"Дайджест за {day} опубликован: {media_id}, материалов: {len(pending['ids'])}")
     try:
         # The receipt is already committed. A delayed metadata lookup is never a reason to repost.

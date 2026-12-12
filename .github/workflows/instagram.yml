@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/instagram-run", "scripts/instagram_digest.py"]
+    paths: [".github/instagram-run"]
 
 permissions:
   contents: write
@@ -27,7 +27,6 @@ jobs:
           ref: main
       - name: Publish daily digest
         env:
-          JUPITER_MAKEUP: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Instagram — выпуск за 11 декабря') && '2026-12-11' || '' }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
