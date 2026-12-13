@@ -16,9 +16,11 @@
 Секрет репозитория: THREADS_ACCESS_TOKEN. THREADS_USER_ID по желанию
 (без него id берется из /me). Ключи никогда не печатаются в лог.
 """
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
+JOURNAL = "threads/delivery.json"
 PLAN = "threads_queue.json"
 POSTED = "threads_posted.json"
 MSK = timezone(timedelta(hours=3))
@@ -66,7 +68,7 @@ def check_text(t, where):
         raise SystemExit(f"{where}: {n} символов, лимит Threads {LIMIT}")
 
 
-def create_and_publish(uid, token, text, image_url=None, reply_to=None):
+def create_and_publish(uid, token, text, image_url=None, reply_to=None, *, reserve):
     data = {"text": text, "access_token": token}
     if image_url:
         data.update(media_type="IMAGE", image_url=image_url)
@@ -87,15 +89,20 @@ def create_and_publish(uid, token, text, image_url=None, reply_to=None):
             break
         if st in ("ERROR", "EXPIRED"):
             raise RuntimeError("контейнер не обработан: " + str(s.get("error_message", st)))
+    else:
+        raise RuntimeError("Контейнер не готов, повторим позже")
+    reserve(cid)
     code, d = http("POST", base() + f"{uid}/threads_publish", {"creation_id": cid, "access_token": token})
-    if code != 200 or "id" not in d:
-        raise RuntimeError("публикация не прошла: " + err(d))
+    if code != 200 or not d.get("id"):
+        raise RuntimeError("отправка требует сверки, повтор заблокирован")
     return d["id"]
 
 
 def main():
     plan = load(PLAN, [])
-    for p in plan:  # проверка всего плана: ошибка в тексте видна сразу, а не в день публикации
+    if len({p["id"] for p in plan}) != len(plan) or len({p["publish_at"] for p in plan}) != len(plan):
+        raise ValueError("Повтор id или времени в плане")
+    for p in plan:
         check_text(p["text"], p["id"])
         for i, r in enumerate(p.get("replies", []), 1):
             check_text(r, f'{p["id"]}, ответ {i}')
@@ -117,36 +124,78 @@ def main():
 
     now = datetime.now(MSK)
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    done = 0
+    deliver(plan, load(POSTED, []), load(JOURNAL, {}), now, uid, token, repo)
+
+
+def checkpoint(posted, journal, status):
+    for name, payload in ((POSTED, posted), (JOURNAL, journal)):
+        path = Path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    # Persist the reservation before the irreversible publish request.
+    def git(*args):
+        subprocess.run(["git", *args], check=True)
+    git("add", "--", POSTED, JOURNAL)
+    git("commit", "-m", "Threads: " + status, "--", POSTED, JOURNAL)
+    for attempt in range(3):
+        try:
+            git("push", "origin", "HEAD:main")
+            return
+        except subprocess.CalledProcessError:
+            if status == "pending" or attempt == 2:
+                raise
+            time.sleep(2)
+            git("pull", "--rebase", "origin", "main")
+
+
+def deliver(plan, posted, journal, now, uid, token, repo):
+    dirty = False
     for p in sorted(plan, key=lambda x: x["publish_at"]):
-        if done >= MAX_PER_RUN:
-            break
-        posted = load(POSTED, [])  # перечитываем перед каждым постом: защита от дублей
-        if p["id"] in posted:
+        key = p["id"]
+        record = journal.get(key, {})
+        if record.get("status") in {"sent", "skipped", "partial"} or (key in posted and not record):
+            continue  # Old entries have unknown status. Never try to publish them again.
+        if record.get("status") == "pending":
+            print(f"::warning::{key} ожидает сверки Threads. Автоповтор заблокирован.")
             continue
         at = datetime.strptime(p["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=MSK)
         if at > now:
-            continue
+            break
+        ids = record.get("media_ids", [])
+        record.update(publish_at=p["publish_at"], media_ids=ids)
+        journal[key] = record
         if now - at > MAX_LATE:
-            print(f'Пропускаю {p["id"]}: опоздал на {int((now - at).total_seconds() // 3600)} ч.')
-            posted.append(p["id"]); json.dump(posted[-500:], open(POSTED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            record.update(status="partial" if ids else "skipped", reason="expired", updated_at=now.isoformat())
+            print(f'{key} — {record["status"]}')
+            dirty = True
             continue
-        img = RAW_URL.format(repo=repo, path=p["image"]) if p.get("image") else None
-        try:
-            pid = create_and_publish(uid, token, p["text"], img)
-            print(f'Опубликован {p["id"]}')
-            for r in p.get("replies", []):
+        parts = [p["text"], *p.get("replies", [])]
+        for i in range(len(ids), len(parts)):
+            if i:
                 time.sleep(5)
-                pid = create_and_publish(uid, token, r, reply_to=pid)
-            if p.get("replies"):
-                print(f'  и {len(p["replies"])} ответ(а) под ним')
-        except RuntimeError as e:
-            print(f'Ошибка {p["id"]}: {e}'); sys.exit(1)
-        posted.append(p["id"])
-        json.dump(posted[-500:], open(POSTED, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        done += 1
-    if not done:
-        print("Нет постов, время которых наступило.")
+            img = RAW_URL.format(repo=repo, path=p["image"]) if not i and p.get("image") else None
+            def reserve(cid):
+                record.update(status="pending", part=i, container_id=cid,
+                              updated_at=datetime.now(MSK).isoformat())
+                checkpoint(posted, journal, "pending")
+
+            pid = create_and_publish(uid, token, parts[i], img, reply_to=ids[-1] if ids else None, reserve=reserve)
+            ids.append(pid)
+            if not i:
+                print(f"Опубликован {key}")
+                if key not in posted:
+                    posted.append(key)
+            status = "sent" if len(ids) == len(parts) else "replies_due"
+            record.update(status=status, updated_at=datetime.now(MSK).isoformat())
+            if i == 0:
+                record["published_at"] = record["updated_at"]
+            checkpoint(posted, journal, status)
+        if len(parts) > 1:
+            print(f"Подтверждено ответов — {len(ids)-1}")
+        return
+    if dirty:
+        checkpoint(posted, journal, "пропущенные слоты")
+    print("Нет постов, время которых наступило.")
 
 
 if __name__ == "__main__":

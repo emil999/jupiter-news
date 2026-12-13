@@ -7,6 +7,7 @@ on:
     - cron: "7,37 6-19 * * *"
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["threads_queue.json"]
 
 permissions:
@@ -18,24 +19,22 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 18
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
+      - name: Configure delivery journal
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          CHECK_ONLY=1 python3 scripts/threads_publish.py
       - name: Publish due posts
         env:
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
           THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
           THREADS_API_HOST: ${{ vars.THREADS_API_HOST }}
         run: python3 scripts/threads_publish.py
-      - name: Save published list
-        if: always()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          [ -f threads_posted.json ] || exit 0
-          git add threads_posted.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Threads: опубликован пост"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done
