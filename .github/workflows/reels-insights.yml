@@ -2,7 +2,7 @@ name: Reels pilot insights
 
 on:
   schedule:
-    - cron: '17 2,10,18 * 12,1 *'
+    - cron: '17 2,10,18 * * *'
   push:
     branches: [main]
     paths: ['scripts/reels_insights.py', '.github/workflows/reels-insights.yml']
@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           snapshot="$RUNNER_TEMP/reels-pilot-snapshots.json"
-          new_review=$(git status --porcelain -- reels/pilot-review.json)
+          new_review=$(git status --porcelain -- reels/pilot-review.json reels/weekly-review.json)
           if [[ ! -s "$snapshot" && -z "$new_review" ]]; then exit 0; fi
           if [[ -z "$SECRET_WRITER" ]]; then echo '::error::GH_SECRETS_TOKEN is required to persist private pilot data.'; exit 1; fi
           # Repository secrets are loaded at queue time. Reject stale queued runs before writing.
@@ -59,8 +59,10 @@ jobs:
           if [[ -z "$new_review" ]]; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- reels/pilot-review.json
-          git commit -m 'Reels: итог эксперимента по рубрикам'
+          for result in reels/pilot-review.json reels/weekly-review.json; do
+            if [[ -f "$result" ]]; then git add -- "$result"; fi
+          done
+          git commit -m 'Reels: сравнение рубрик через семь дней'
           for attempt in 1 2 3; do
             if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
             sleep 3
