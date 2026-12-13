@@ -35,10 +35,13 @@
  },
  "2026-12-13-21-mif-klyuchevye-slova": {
   "publish_at": "2026-12-13 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18665848423021843"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999334935903919",
-  "updated_at": "2026-12-13T21:02:13.029604+03:00"
+  "updated_at": "2026-12-13T21:02:18.788487+03:00",
+  "published_at": "2026-12-13T21:02:18.788487+03:00"
  }
 }
