@@ -10,6 +10,7 @@ import time
 from datetime import date, datetime, time as wall_time, timedelta, timezone
 from urllib.parse import quote, urlencode, urlparse
 
+from channel_check import FEED, matches, public_feed, telegram
 from instagram_publish import COVER_URL, MAX_AGE, POSTED, QUEUES, caption as legacy_caption
 from instagram_publish import CHINA_CTA, git, graph_base, graph_error, http, is_china, safe_id
 
@@ -110,6 +111,54 @@ def cover(post):
     return data
 
 
+def prepared_covers(posts):
+    """For missing covers only, require independent full-text evidence from Telegram."""
+    rows = None
+    for post in posts:
+        invalid = False
+        try:
+            data = cover(post)
+        except ValueError as exc:
+            print(f"::warning::{exc}")
+            invalid, data = True, None
+        if data is None:
+            if rows is None:
+                rows = public_feed(FEED, telegram)
+            if matches(post, rows):
+                try:
+                    from seller_cards import social_card
+                    data = social_card(post)
+                    post["_generated"] = True
+                    if cover_format(data) != "4:5":
+                        raise ValueError("Invalid generated JPEG")
+                    print(f"{post['id']} — резервная обложка по подтверждённому посту Telegram")
+                except (ImportError, ValueError, OSError, KeyError) as exc:
+                    print(f"::warning::{post['id']} — не удалось собрать резервную обложку ({type(exc).__name__})")
+                    invalid, data = True, None
+            else:
+                print(f"{post['id']} — нет подтверждения в Telegram, ждём")
+        elif cover_format(data) == "4:5" and post.get("takeaway"):
+            values = post.get("vk", {})
+            if values.get("before") and values.get("after"):
+                try:
+                    from seller_cards import social_card
+                    data = social_card(post)
+                    post["_generated"] = True
+                except (ImportError, ValueError, OSError, KeyError) as exc:
+                    print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
+        yield post, data, invalid
+
+
+def preview():
+    posts = candidates(datetime.now(MSK), set(load_json(POSTED, [])))
+    ready = 0
+    for post, data, _ in prepared_covers(posts):
+        if data:
+            ready += 1
+            print(f"{post['id']} — готово, {cover_format(data)}")
+    print(f"Предварительно готово {ready} из {len(posts)}. Отправки нет.")
+
+
 def detail_for(items):
     """Use a prepared explainer only when its matching cover is the sole story."""
     if len(items) != 1:
@@ -136,11 +185,24 @@ def host_images(items):
     old = sorted((p for p in STORAGE.glob("*.jpg") if p.name not in names), reverse=True)
     for path in old[20 - len(names):]:
         path.unlink()
+    detail = detail_for(items)
+    extra = None
+    if (detail is None and len(items) == 1 and items[0][0].get("takeaway")
+            and not items[0][0].get("_generated") and cover_format(items[0][1]) == "4:5"):
+        post, first = items[0]
+        try:
+            from seller_cards import card
+            data = card("Практика", "Что проверить", post["takeaway"], portrait=True)
+            if data != first:
+                extra = STORAGE / ("action-" + names[0])
+                extra.write_bytes(data)
+        except (ImportError, ValueError, OSError, KeyError):
+            extra = None
     checkpoint("Instagram: обложки ежедневного дайджеста", [str(STORAGE)])
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
     slides = [STORAGE / name for name in names]
-    detail = detail_for(items)
+    detail = detail or extra
     if detail is not None:
         slides.append(detail)
     urls = [f"https://raw.githubusercontent.com/{repo}/{revision}/{quote(path.as_posix())}" for path in slides]
@@ -283,6 +345,9 @@ def digest_caption(day, posts, details=True):
             # Normal queue entries are <=600 characters. Preserve their full paragraphs.
             if body and len("\n\n".join([header, heading, body, blocks[-1][2]])) <= 2200:
                 blocks[-1][1] = body
+        takeaway = post.get("takeaway", "").strip()
+        if takeaway and len(takeaway) <= 105 and not re.search(r"https?://|t\.me/|\bбот", takeaway, re.I):
+            complete = [takeaway] + [s for s in complete if s != takeaway]
         sentences.append(complete)
 
     def format_caption():
@@ -410,16 +475,10 @@ def run(now, graph):
             persist(state, posted)
         groups = {}
         invalid = 0
-        for post in posts:
-            if post["id"] in recovered:
-                continue
-            try:
-                data = cover(post)
-            except ValueError as exc:
-                print(f"::warning::{exc}")
-                invalid += 1
-                continue
+        eligible = [p for p in posts if p["id"] not in recovered]
+        for post, data, rejected in prepared_covers(eligible):
             if data is None:
+                invalid += int(rejected)
                 continue
             # Keep one aspect ratio so Instagram won't crop text, logos or sources.
             items = groups.setdefault(cover_format(data), [])
@@ -479,6 +538,11 @@ def run(now, graph):
 
 
 def main():
+    if sys.argv[1:] == ["--preview"]:
+        preview()
+        return 0
+    if len(sys.argv) != 1:
+        return 2
     user, token = (os.environ.get(k, "").strip() for k in ("IG_USER_ID", "IG_ACCESS_TOKEN"))
     if not user or not token:
         print("::error::Отсутствуют IG_USER_ID или IG_ACCESS_TOKEN")

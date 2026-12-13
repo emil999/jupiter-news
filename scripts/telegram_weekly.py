@@ -9,6 +9,7 @@ import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from telegram_bot import CHANNEL, BotRejected, Telegram
@@ -101,8 +102,13 @@ def render(doc, posts=None):
         seen.add(num)
         titles.add(title.casefold())
         lines.append(f'• <a href="{BASE}{num}">{title}</a>')
-    footer = (f'Все новости: <a href="{NEWS}">jupiteragency.ru/novosti</a>\n'
-              f'Посчитать прибыль с продажи: <a href="{CALC}">калькулятор юнит-экономики</a>')
+    def destination(url, placement):
+        query = urlencode(dict(utm_source="telegram", utm_medium="social",
+                               utm_campaign="weekly_" + start.isoformat(), utm_content=placement))
+        return html.escape(url + "?" + query, quote=True)
+
+    footer = (f'Все новости: <a href="{destination(NEWS, "news")}">jupiteragency.ru/novosti</a>\n'
+              f'Посчитать прибыль с продажи: <a href="{destination(CALC, "profit")}">калькулятор юнит-экономики</a>')
     message = "\n\n".join([f"<b>{HEADLINE}</b>", "\n".join(lines), footer, FORWARD])
     plain = html.unescape(re.sub(r"<[^>]*>", "", message))
     if len(plain.encode("utf-16-le")) // 2 > 4096:

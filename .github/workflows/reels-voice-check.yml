@@ -1,8 +1,13 @@
 name: Check Reels voice
 
 on:
+  schedule:
+    - cron: "25 10 * * *"  # 13:25 MSK, check next script
   push:
+    branches: [main]
     paths:
+      - "reels/scripts.json"
+      - "reels/study.py"
       - "reels/setup_voice.sh"
       - "reels/voiceover.py"
       - "reels/check_voice.py"
@@ -17,7 +22,7 @@ permissions:
 jobs:
   voice:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,4 +44,8 @@ jobs:
           fi
           python3 -m pip install -q -r reels/requirements-voice.txt
           bash reels/setup_voice.sh "$RUNNER_TEMP/supertonic3-f2"
-          python3 reels/check_voice.py
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            python3 reels/check_voice.py --all
+          else
+            python3 reels/check_voice.py
+          fi

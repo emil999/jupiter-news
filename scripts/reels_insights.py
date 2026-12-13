@@ -128,7 +128,7 @@ def kpis(values):
     return result
 
 
-def review(pubs, snapshots, issues):
+def review(pubs, snapshots, issues, expected=EXPECTED):
     by_series = Counter(pub["series"] for pub in pubs.values())
     rankings = {}
     for metric in ("avg_watch_time", "saves_per_1000_reached", "shares_per_1000_reached"):
@@ -145,26 +145,55 @@ def review(pubs, snapshots, issues):
             scores = {series: statistics.median(values) for series, values in groups.items()}
             leaders = [series for series, score in scores.items() if score == max(scores.values())]
         rankings[metric] = {"coverage": counts, "leaders": leaders}
-    complete = all(r["coverage"] == EXPECTED for r in rankings.values())
-    return {"status": "complete" if complete else "partial", "expected_per_series": dict(EXPECTED),
+    complete = all(r["coverage"] == expected for r in rankings.values())
+    return {"status": "complete" if complete else "partial", "expected_per_series": dict(expected),
             "published": {series: by_series[series] for series in SERIES},
             "method": "Median per Reel by series; lifetime counters sampled at age 168 to under 192 hours. A missing metric or zero reach is excluded from that KPI. All three series need data to name a leader.",
             "missing_data_reasons": sorted({reason for reasons in issues.values() for reason in reasons}),
             "metrics": rankings}
 
 
+WEEKLY = Path("reels/weekly-review.json")
+
+
+def weekly_review(now, publications, snapshots, issues):
+    # At Monday's report the cohort from two Mondays ago has had a full seven days.
+    local = now.astimezone(timezone(timedelta(hours=3))).date()
+    first = local - timedelta(days=local.weekday() + 14)
+    days = [first + timedelta(days=n) for n in range(7) if first + timedelta(days=n) >= START]
+    if not days:
+        return
+    expected = Counter(series_for(day) for day in days)
+    pubs = {slug: pub for slug, pub in publications.items()
+            if pub.get("series") in SERIES and pub.get("publish_on") in {day.isoformat() for day in days}}
+    missing = {slug: issues.get(slug, ["unmeasured"]) for slug in pubs
+               if slug in issues or snapshots.get(slug, {}).get("media_id") != pubs[slug]["media_id"]}
+    result = review(pubs, snapshots, missing, expected)
+    result["week_start"] = first.isoformat()
+    result["through"] = days[-1].isoformat()
+    if len(pubs) != len(days):
+        result["status"] = "partial"
+    # Publishing only coverage and series rankings. Raw reach, watch time and counts stay private.
+    WEEKLY.write_text(json.dumps(result, indent=2) + "\n")
+
+
 def run(now):
     event = os.environ.get("GITHUB_EVENT_NAME", "")
     if event == "push" or (event == "workflow_dispatch" and (now.date() < START + timedelta(days=7) or os.environ.get("CHECK_ONLY") == "true")):
         return preflight()
-    if now.date() < START + timedelta(days=7) or (REVIEW.exists() and now > FINAL_FROM + timedelta(days=14)):
+    if now.date() < START + timedelta(days=7):
         return 0
     all_pubs = json.loads(PUBLICATIONS.read_text()) if PUBLICATIONS.exists() else {}
     pubs = {slug: pub for slug, pub in all_pubs.items() if pub.get("series") in SERIES
-            and START.isoformat() <= pub.get("publish_on", "") <= LAST_SLOT.isoformat()}
+            and START.isoformat() <= pub.get("publish_on", "") <= now.date().isoformat()}
     state = json.loads(os.environ.get("REELS_PILOT_INSIGHTS") or '{"snapshots":{}, "issues":{}}')
     snapshots, issues = state["snapshots"], state["issues"]
     original = json.dumps(state, sort_keys=True)
+    # Bound the private secret, including during the four-week pilot.
+    for store in (snapshots, issues):
+        for slug in list(store):
+            if slug not in pubs or now - timestamp(pubs[slug]["published_at"]) > timedelta(days=65):
+                del store[slug]
     token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     needs_retry = False
     for slug, pub in pubs.items():
@@ -197,8 +226,10 @@ def run(now):
         private_file = Path(os.environ["RUNNER_TEMP"]) / "reels-pilot-snapshots.json"
         with open(private_file, "w", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
             json.dump(state, f, separators=(",", ":"))
-    if now >= FINAL_FROM:
-        final_issues = dict(issues)
+    weekly_review(now, pubs, snapshots, issues)
+    if FINAL_FROM <= now <= FINAL_FROM + timedelta(days=14):
+        pubs = {slug: row for slug, row in pubs.items() if row["publish_on"] <= LAST_SLOT.isoformat()}
+        final_issues = {key: value for key, value in issues.items() if key in pubs}
         if len(pubs) < sum(EXPECTED.values()):
             final_issues["publications"] = ["missing_publications"]
         for slug, pub in pubs.items():
@@ -209,7 +240,7 @@ def run(now):
         REVIEW.write_text(json.dumps(result, indent=2) + "\n")
         if result["status"] == "partial":
             print("::warning::Incomplete pilot coverage. Check publication dates, Meta permissions, metric availability and workflow history for missed windows.")
-    print(f"Pilot publications: {len(pubs)}. Private snapshots: {len(snapshots)}.")
+    print(f"Tracked publications: {len(pubs)}. Private snapshots: {len(snapshots)}.")
     return 1 if needs_retry else 0
 
 
