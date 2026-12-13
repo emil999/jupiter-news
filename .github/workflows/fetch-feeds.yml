@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "15 */2 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/feeds-run", "scripts/parse_feeds.py", ".github/workflows/fetch-feeds.yml"]
 
 permissions:
   contents: write
@@ -14,23 +17,26 @@ concurrency:
 
 jobs:
   fetch:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 8
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download feeds
-        run: |
-          mkdir -p feeds
-          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-          curl -fsSL --max-time 60 -A "$UA" https://oborot.ru/rss/ -o feeds/oborot.xml || echo "oborot failed"
-          curl -fsSL --max-time 60 -A "$UA" https://www.retail.ru/rss/news/ -o feeds/retail.xml || echo "retail failed"
-          ls -la feeds
-      - name: Parse
+        with:
+          ref: main
+      - name: Refresh and validate RSS
+        id: update
         run: python3 scripts/parse_feeds.py
       - name: Commit
+        if: ${{ !cancelled() && steps.update.outcome != 'skipped' && steps.update.outcome != '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add feeds
+          git add -- feeds/oborot.xml feeds/retail.xml feeds/latest.json
           git diff --cached --quiet && exit 0
           git commit -m "Обновление RSS-лент"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
