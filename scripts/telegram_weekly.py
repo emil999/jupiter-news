@@ -1,7 +1,9 @@
 """Weekly Telegram digest. Only --publish can send, only for the current Moscow slot."""
 import argparse
+import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -23,6 +25,35 @@ HEADLINE = "Главное для селлеров за неделю"
 NEWS = "https://jupiteragency.ru/novosti/"
 CALC = "https://jupiteragency.ru/kalkulyator-yunit-ekonomiki/"
 FORWARD = "Перешлите дайджест коллеге-селлеру, если было полезно."
+
+# The approved issue keeps its original week key. Its dated title must not
+# consume the next Sunday's slot when the publisher searches this week's feed.
+CATCHUP_WEEK = date(2026, 12, 7)
+CATCHUP_TIME = datetime(2026, 12, 15, 10, 30, tzinfo=MSK)
+CATCHUP_TITLE = "7–13 декабря · " + HEADLINE
+CATCHUP_MARKER = Path(".github/telegram-weekly-20261207")
+CATCHUP_COMMIT = "Telegram weekly: 2026-12-07 catch-up 2026-12-15 10:30 MSK"
+CATCHUP_SHA256 = "11dfe8def6e85b06a758d0421d3a156767dca569438d21a102bcb7c682aba18f"
+
+
+def catchup_push():
+    """Only the dedicated push on main can select the dated message."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "push":
+        return False
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    if (event.get("head_commit") or {}).get("message", "").strip() != CATCHUP_COMMIT:
+        return False
+    if (os.environ.get("GITHUB_REPOSITORY") != "emil999/jupiter-news"
+            or os.environ.get("GITHUB_REF") != "refs/heads/main"
+            or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+            or CATCHUP_MARKER.read_text(encoding="utf-8").strip() != CATCHUP_TIME.isoformat()):
+        raise RuntimeError("Неверный или повторный сигнал переноса дайджеста")
+    return True
+
+
+def wait_until(target, clock):
+    while (delay := (target - clock()).total_seconds()) > 0:
+        time.sleep(min(delay, 30))
 
 
 def monday(now):
@@ -53,8 +84,9 @@ def get_page(url):
         return response.read(4_000_000).decode("utf-8")
 
 
-def sources(start, fetch=get_page):
+def sources(start, fetch=get_page, *, until=None):
     """Use actual message timestamps. Stop at Monday or when Telegram runs out of history."""
+    end = until or start + timedelta(days=7)
     posts = {}
     before = None
     for _ in range(6):
@@ -63,7 +95,7 @@ def sources(start, fetch=get_page):
         if not page or (before is not None and min(p[0] for p in page) >= before):
             raise RuntimeError("Не удалось прочитать историю канала " + FEED)
         for num, stamp, body in page:
-            if start <= stamp.date() < start + timedelta(days=7) and body:
+            if start <= stamp.date() < end and body:
                 posts[num] = {"time": stamp.isoformat(), "text": body}
         before = min(p[0] for p in page)
         if before == 1 or min(p[1].date() for p in page) < start:
@@ -95,7 +127,7 @@ def render(doc, posts=None):
         if type(num) is not int or num <= 0 or num in seen or title.casefold() in titles:
             raise ValueError("Повтор темы или неверный post_id")
         if posts is not None:
-            if num not in posts or posts[num]["text"].startswith(HEADLINE):
+            if num not in posts or posts[num]["text"].startswith((HEADLINE, CATCHUP_TITLE)):
                 raise ValueError(f"Нет исходного поста {num} в канале за неделю {start}")
         if seen and num >= min(seen):
             raise ValueError("Разместите посты от новых к старым")
@@ -144,11 +176,39 @@ def sent(key, message_id, state):
     save(state, key, {"status": "sent", "message_id": message_id})
 
 
-def publish(doc, state, clock=lambda: datetime.now(MSK)):
+def catchup_content(doc, clock):
+    start = date.fromisoformat(doc["week_start"])
+    if (start != CATCHUP_WEEK or
+            not CATCHUP_TIME - timedelta(minutes=4) <= clock() < CATCHUP_TIME + timedelta(minutes=1)):
+        raise RuntimeError("Вне согласованного окна переноса дайджеста за 7–13 декабря")
+    message = render(doc).replace(f"<b>{HEADLINE}</b>", f"<b>{CATCHUP_TITLE}</b>", 1)
+    if hashlib.sha256(message.encode("utf-8")).hexdigest() != CATCHUP_SHA256:
+        raise RuntimeError("Подборка отличается от согласованной версии")
+
+    # Read the channel near send time. Include Monday and Tuesday only for
+    # duplicate detection, never to qualify new posts for the old edition.
+    wait_until(CATCHUP_TIME - timedelta(seconds=20), clock)
+    feed = sources(start, until=CATCHUP_TIME.date() + timedelta(days=1))
+    original = {num: post for num, post in feed.items()
+                if date.fromisoformat(post["time"][:10]) < start + timedelta(days=7)}
+    if not feed.keys() - original.keys():
+        raise RuntimeError("Лента не содержит свежих сообщений после закрытия недели")
+    render(doc, original)
+    titles = [" ".join(item["title"].split()) for item in doc["items"]]
+    for num, post in feed.items():
+        text = " ".join(post["text"].split())
+        if all(title in text for title in titles):
+            return message, num
+        if HEADLINE.casefold() in text[:90].casefold():
+            raise RuntimeError(f"Возможный дубль {BASE}{num}. Сначала сверьте выпуск.")
+    return message, None
+
+
+def publish(doc, state, clock=lambda: datetime.now(MSK), *, catchup=False):
     now = clock()
     key = doc["week_start"]
     start = date.fromisoformat(key)
-    if not due(start, now):
+    if not catchup and not due(start, now):
         if due(monday(now), now):
             raise RuntimeError("В очереди нет подборки за текущую неделю")
         print("::notice::Сейчас нет выпуска на отправку.")
@@ -157,18 +217,31 @@ def publish(doc, state, clock=lambda: datetime.now(MSK)):
     if status == "sent":
         print(f"Выпуск уже отправлен {BASE}{state[key]['message_id']}")
         return
-    posts = sources(start)
-    for num, post in posts.items():
-        if post["text"].startswith(HEADLINE):
-            sent(key, num, state)
+    if catchup:
+        message, existing = catchup_content(doc, clock)
+        if existing:
+            sent(key, existing, state)
             return
-    if key in state and status != "rejected":
+    else:
+        posts = sources(start)
+        for num, post in posts.items():
+            if post["text"].startswith(HEADLINE):
+                sent(key, num, state)
+                return
+    if key in state and (catchup or status != "rejected"):
         raise RuntimeError("Выпуск уже зарезервирован, проверьте историю канала. Повтор заблокирован.")
-    message = render(doc, posts)
+    if not catchup:
+        message = render(doc, posts)
     bot = Telegram()
     chat_id = bot.verify()
-    save(state, key, {"status": "pending", "at": now.isoformat()})
-    if not due(start, clock()):
+    if catchup and clock() >= CATCHUP_TIME + timedelta(minutes=1):
+        raise RuntimeError("Истекло время переноса до резервирования")
+    save(state, key, {"status": "pending", "at": clock().isoformat()})
+    if catchup:
+        wait_until(CATCHUP_TIME, clock)
+        if not CATCHUP_TIME <= clock() < CATCHUP_TIME + timedelta(minutes=1):
+            raise RuntimeError("Окно переноса уже закрыто")
+    elif not due(start, clock()):
         raise RuntimeError("Окно публикации уже закрыто")
     try:
         result = bot.call("sendMessage", chat_id=chat_id, text=message, parse_mode="HTML",
@@ -196,7 +269,7 @@ def main():
     start = date.fromisoformat(doc["week_start"])
     if args.publish:
         state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.is_file() else {}
-        publish(doc, state)
+        publish(doc, state, catchup=catchup_push())
     elif args.preview:
         print(render(doc))
     else:

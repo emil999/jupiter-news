@@ -1,10 +1,11 @@
 """Network-free tests, including delivery with a lost sendMessage response."""
+import hashlib
 import io
 import json
 import os
 import unittest
 import urllib.error
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import Mock, call, patch
 
 import telegram_weekly as weekly
@@ -217,6 +218,112 @@ class DeliveryTests(Fixture, unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "текущую неделю"):
             self.run_issue()
         self.bot.call.assert_not_called()
+
+
+class CatchupTests(Fixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        self.now = at("2026-12-15T10:27")
+        self.feed = {i: {"text": "Материал", "time": self.start.isoformat()} for i in self.posts}
+        self.feed[10] = {"text": "Другая новость", "time": "2026-12-14T09:00:00+03:00"}
+        text = weekly.render(self.issue).replace(weekly.HEADLINE, weekly.CATCHUP_TITLE, 1)
+        self.expected = text
+        for name, value in (("CATCHUP_SHA256", hashlib.sha256(text.encode()).hexdigest()),
+                            ("sources", Mock(return_value=self.feed)),
+                            ("Telegram", Mock()), ("save", Mock(side_effect=self.write))):
+            mock = patch.object(weekly, name, value)
+            mock.start()
+            self.addCleanup(mock.stop)
+        self.bot = weekly.Telegram.return_value
+        self.bot.verify.return_value = -10
+        self.bot.call.return_value = {"message_id": 11, "chat": {"id": -10}}
+
+    def write(self, state, key, record):
+        state[key] = record
+
+    def send(self):
+        def advance(seconds):
+            self.now += timedelta(seconds=seconds)
+        with patch("telegram_weekly.time.sleep", side_effect=advance), patch("sys.stdout", new_callable=io.StringIO):
+            weekly.publish(self.issue, self.state, lambda: self.now, catchup=True)
+
+    def test_wait_for_exact_minute_and_send_once(self):
+        self.send()
+        self.assertEqual(self.now, weekly.CATCHUP_TIME)
+        self.bot.call.assert_called_once()
+        self.assertEqual(self.bot.call.call_args.kwargs["text"], self.expected)
+        self.assertEqual(self.state[self.key], {"status": "sent", "message_id": 11})
+        self.send()
+        self.bot.call.assert_called_once()
+
+    def test_no_early_late_changed_or_unarmed_delivery(self):
+        for stamp in ("2026-12-15T10:25:59", "2026-12-15T10:31", "2026-12-16T10:30"):
+            self.now = at(stamp)
+            with self.assertRaises(RuntimeError):
+                self.send()
+        self.now = weekly.CATCHUP_TIME
+        with patch("sys.stdout", new_callable=io.StringIO):
+            weekly.publish(self.issue, self.state, lambda: self.now)
+        self.issue["items"][0]["title"] = "Изменение"
+        with self.assertRaises(RuntimeError):
+            self.send()
+        self.bot.call.assert_not_called()
+
+    def test_external_post_and_lost_response(self):
+        self.bot.call.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.send()
+        self.assertEqual(self.state[self.key]["status"], "pending")
+        with self.assertRaisesRegex(RuntimeError, "заблокирован"):
+            self.send()
+        titles = " • ".join(x["title"] for x in self.issue["items"])
+        self.feed[12] = {"text": weekly.CATCHUP_TITLE + " • " + titles, "time": self.now.isoformat()}
+        self.send()
+        self.assertEqual(self.state[self.key], {"status": "sent", "message_id": 12})
+        self.bot.call.assert_called_once()
+
+    def test_stale_ambiguous_or_wrong_week_feed(self):
+        recent = self.feed.pop(10)
+        with self.assertRaises(RuntimeError):
+            self.send()
+        self.feed[10] = {"text": weekly.HEADLINE, "time": recent["time"]}
+        with self.assertRaises(RuntimeError):
+            self.send()
+        self.feed[10] = recent
+        self.feed[1]["time"] = recent["time"]
+        with self.assertRaises(ValueError):
+            self.send()
+        self.bot.call.assert_not_called()
+
+    def test_next_sunday_still_publishes(self):
+        self.feed[11] = {"text": weekly.CATCHUP_TITLE, "time": self.now.isoformat()}
+        self.issue["week_start"] = "2026-12-14"
+        for i in self.posts:
+            self.feed[i]["time"] = "2026-12-17T17:00:00+03:00"
+        with patch("sys.stdout", new_callable=io.StringIO):
+            weekly.publish(self.issue, self.state, lambda: at("2026-12-20T21:00"))
+        self.bot.call.assert_called_once()
+        self.assertTrue(self.bot.call.call_args.kwargs["text"].startswith(f"<b>{weekly.HEADLINE}</b>"))
+        self.assertIn("2026-12-14", self.state)
+
+    def test_only_dedicated_signal_on_main(self):
+        env = dict(GITHUB_REPOSITORY="emil999/jupiter-news", GITHUB_REF="refs/heads/main",
+                   GITHUB_EVENT_NAME="push", GITHUB_EVENT_PATH="event.json", GITHUB_RUN_ATTEMPT="1")
+        payload = json.dumps({"head_commit": {"message": weekly.CATCHUP_COMMIT}})
+        with patch.dict(os.environ, env), patch.object(weekly.Path, "read_text") as read:
+            read.side_effect = [payload, weekly.CATCHUP_TIME.isoformat()]
+            self.assertTrue(weekly.catchup_push())
+            read.side_effect = [json.dumps({"head_commit": {"message": "Telegram weekly: ordinary"}})]
+            self.assertFalse(weekly.catchup_push())
+            read.side_effect = [payload, "wrong marker"]
+            with self.assertRaises(RuntimeError):
+                weekly.catchup_push()
+            os.environ["GITHUB_RUN_ATTEMPT"] = "2"
+            read.side_effect = [payload]
+            with self.assertRaises(RuntimeError):
+                weekly.catchup_push()
+            os.environ["GITHUB_EVENT_NAME"] = "schedule"
+            self.assertFalse(weekly.catchup_push())
 
 
 if __name__ == "__main__":

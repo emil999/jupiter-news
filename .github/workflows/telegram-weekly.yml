@@ -15,6 +15,7 @@ on:
       - "scripts/test_telegram_weekly.py"
       - "telegram/weekly.json"
       - ".github/telegram-weekly-run"
+      - ".github/telegram-weekly-20261207"
   schedule:
     - cron: "7 17 * * 0"       # 20:07 MSK, collect public post links for the editor
     - cron: "0,30 18,19 * * 0" # 21:00, 21:30, 22:00 and 22:30 MSK
