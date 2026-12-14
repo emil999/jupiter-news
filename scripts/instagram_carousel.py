@@ -1,48 +1,110 @@
-"""Разовая публикация карусели в Instagram из картинок ig/zakrep/*.jpg.
+"""One explicitly requested reissue. This entry point belongs only to its release branch."""
+import hashlib
+import os
+import re
+import time
+from datetime import datetime
+from pathlib import Path
 
-Запускается workflow .github/workflows/instagram-carousel.yml при изменении
-файла .github/instagram-carousel. Подпись берётся из ig/zakrep/caption.txt.
-Ключи в лог не выводятся.
-"""
-import glob, json, os, sys, time, urllib.parse
-sys.path.insert(0, os.path.dirname(__file__))
-from instagram_publish import http, graph_base, graph_error, RAW_URL
+from instagram_digest import Graph, MSK, cover_format, create_container, http, wait_ready
 
-def main():
-    ig_user = os.environ.get("IG_USER_ID", "").strip()
-    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
-    if not ig_user or not token:
-        print("::error::Нет секретов IG_USER_ID / IG_ACCESS_TOKEN"); return 1
-    repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    files = sorted(glob.glob("ig/zakrep/*.jpg"))
-    caption = open("ig/zakrep/caption.txt", encoding="utf-8").read().strip()
-    base = graph_base()
-    children = []
-    for f in files:
-        url = RAW_URL.format(repo=repo, name="zakrep/" + os.path.basename(f))
-        st, body = http("POST", f"{base}{ig_user}/media",
-                        {"image_url": url, "is_carousel_item": "true", "access_token": token})
-        if st != 200:
-            print("::error::Слайд " + os.path.basename(f) + ": " + graph_error(body)); return 1
-        children.append(json.loads(body)["id"])
-    st, body = http("POST", f"{base}{ig_user}/media",
-                    {"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption, "access_token": token})
-    if st != 200:
-        print("::error::Карусель: " + graph_error(body)); return 1
-    cid = json.loads(body)["id"]
-    for attempt in range(6):
-        time.sleep(10 if attempt == 0 else 60)
-        st, body = http("GET", f"{base}{cid}?" + urllib.parse.urlencode({"fields": "status_code", "access_token": token}))
-        code = json.loads(body).get("status_code") if st == 200 else None
-        if code == "FINISHED":
-            break
-        if code in ("ERROR", "EXPIRED"):
-            print("::error::Instagram не принял карусель: " + str(code)); return 1
-    st, body = http("POST", f"{base}{ig_user}/media_publish", {"creation_id": cid, "access_token": token})
-    if st != 200:
-        print("::error::Публикация: " + graph_error(body)); return 1
-    print("::notice::Карусель опубликована")
-    return 0
+ROOT = Path("ig/reissue-2026-12-14")
+REF = "refs/heads/release/instagram-2026-12-14-corrected"
+REPO = "emil999/jupiter-news"
+ORIGINAL_ID = "17959587375337349"
+HEADER = "Обновлённый дайджест Jupiter Agency · 14.12.2026"
+FILES = {
+    "01.jpg": "1930ee4e2e845c4b9577f70dc734477f48321e859d1f33239e628401cab95356",
+    "02.jpg": "f3d5cc0c4b0b05b69153840278a3aabb4728f21fc70cedb4d6d4623411511299",
+    "03.jpg": "5b3ac13f3cd5a3cc321cd371d7d79191e321d1d32c7eeecc5ab09712d90b7a7b",
+    "04.jpg": "f06b91bb2fdb8c8e3ffaf6a4fc7bc97bcfb985996b64e336c5b9a64463f75726",
+    "caption.txt": "d21ff8b2c8b90cb04f07885895257f59dcc4716eaf32e7f064c1f1228f2bec45",
+}
+
+
+def check_release():
+    if os.environ.get("GITHUB_REF") != REF or os.environ.get("GITHUB_REPOSITORY") != REPO:
+        raise RuntimeError("Неверная ветка или репозиторий")
+    revision = os.environ["GITHUB_SHA"]
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise RuntimeError("Не задана ревизия слайдов")
+    for name, digest in FILES.items():
+        if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError("Изменён файл " + name)
+    caption = (ROOT / "caption.txt").read_text(encoding="utf-8").strip()
+    if caption.splitlines()[0] != HEADER or len(caption) > 2200:
+        raise RuntimeError("Неверная подпись")
+    urls = []
+    for name in sorted(n for n in FILES if n.endswith(".jpg")):
+        path = ROOT / name
+        url = f"https://raw.githubusercontent.com/{REPO}/{revision}/{path.as_posix()}"
+        for attempt in range(8):
+            status, data = http("GET", url, timeout=15, raw=True)
+            if status == 200 and hashlib.sha256(data).hexdigest() == FILES[name] and cover_format(data) == "4:5":
+                break
+            if attempt < 7:
+                time.sleep(4)
+        else:
+            raise RuntimeError("Слайд недоступен или отличается от проверенного файла " + name)
+        urls.append(url)
+    return urls, caption
+
+
+def find_existing(graph, caption):
+    recent = graph.recent(datetime(2026, 12, 14, tzinfo=MSK))
+    for item in recent:
+        text = (item.get("caption") or "").strip()
+        if text == caption or text.startswith(HEADER) or (
+            "Оборот на WB и Ozon вырос. А прибыль?" in text
+            and "Когда WB переведёт деньги за карточку?" in text
+        ):
+            return item["id"]
+    if not any(item["id"] == ORIGINAL_ID for item in recent):
+        raise RuntimeError("Исходный выпуск не найден в ленте. Требуется сверка аккаунта.")
+    return None
+
+
+def receipt(graph, media_id):
+    print(f"::notice::Instagram media_id={media_id}", flush=True)
+    for delay in (0, 5, 15, 30):
+        if delay:
+            time.sleep(delay)
+        try:
+            row = graph.request("GET", media_id, {"fields": "id,media_type,permalink,timestamp,children{id}"})
+            count = len(row.get("children", {}).get("data", []))
+            if (row["id"] == media_id and row["media_type"] == "CAROUSEL_ALBUM" and
+                    count == 4 and row.get("permalink") and row.get("timestamp")):
+                print(f"::notice::Instagram CAROUSEL_ALBUM, слайдов {count}, {row['timestamp']} {row['permalink']}")
+                return
+        except (RuntimeError, ValueError, KeyError):
+            pass
+    raise RuntimeError("Уточните статус по media_id. Повторно не отправлять.")
+
+
+def deliver(graph, urls, caption):
+    if len(urls) != 4 or len(set(urls)) != 4:
+        raise RuntimeError("Нужны ровно четыре разных слайда")
+    existing = find_existing(graph, caption)
+    if existing:
+        return receipt(graph, existing)
+    marker = Path(".github/instagram-carousel").read_text(encoding="utf-8").strip()
+    if marker != "reissue-2026-12-14-" + FILES["caption.txt"][:12] or os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
+        raise RuntimeError("Нет сигнала на однократный выпуск. Повторная отправка запрещена.")
+    cid = create_container(graph, urls, caption)
+    print(f"::notice::Instagram creation_id={cid}", flush=True)
+    wait_ready(graph, [cid])
+    existing = find_existing(graph, caption)
+    if existing:
+        return receipt(graph, existing)
+    media_id = graph.publish(cid)
+    receipt(graph, media_id)
+
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        urls, caption = check_release()
+        graph = Graph(os.environ["IG_USER_ID"].strip(), os.environ["IG_ACCESS_TOKEN"].strip())
+        deliver(graph, urls, caption)
+    except Exception as exc:
+        print("::error::" + type(exc).__name__ + " — " + str(exc)[:240])
+        raise SystemExit(1)
