@@ -54,10 +54,13 @@
  },
  "2026-12-14-12-oshibka-reklama-bez-otzyvov": {
   "publish_at": "2026-12-14 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17944785384402803"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999442647903919",
-  "updated_at": "2026-12-14T12:02:11.211945+03:00"
+  "updated_at": "2026-12-14T12:02:15.954012+03:00",
+  "published_at": "2026-12-14T12:02:15.954012+03:00"
  }
 }
