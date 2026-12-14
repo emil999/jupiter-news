@@ -6,6 +6,10 @@ on:
       - .github/workflows/jupiter-intro.yml
       - scripts/jupiter_intro_access.py
       - .github/jupiter-intro-check
+      - .github/jupiter-intro-20261214
+      - scripts/jupiter_intro.py
+      - .github/workflows/jupiter-intro-send.yml
+      - tests/test_jupiter_intro.py
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,9 +22,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify approved copy, original cover and offline tests
+        run: |
+          python3 scripts/jupiter_intro.py --check
+          python3 -m unittest discover -s tests -p 'test_jupiter_intro.py'
       - name: Check channel identities, posting and pin permissions without sending
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN || secrets.MAX_ACCESS_TOKEN || secrets.MAX_TOKEN }}
           MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID || secrets.MAX_CHANNEL_ID }}
         run: python3 scripts/jupiter_intro_access.py
+  timer:
+    needs: check
+    if: >-
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Jupiter intro: 2026-12-14 21:00 MSK'
+    runs-on: ubuntu-latest
+    timeout-minutes: 62
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Wait for 14 December 2026 at 21:00 MSK without publishing
+        run: python3 -u scripts/jupiter_intro.py --wait

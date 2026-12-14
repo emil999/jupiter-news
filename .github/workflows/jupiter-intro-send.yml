@@ -1,0 +1,45 @@
+name: Jupiter introduction delivery
+on:
+  workflow_run:
+    workflows: ["Jupiter Agency introduction"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [.github/jupiter-intro-recovery-20261214]
+permissions:
+  contents: read
+concurrency:
+  group: jupiter-intro-delivery-20261214
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: >-
+      github.repository == 'emil999/jupiter-news' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_commit.message == 'Jupiter intro: 2026-12-14 21:00 MSK') ||
+       (github.event_name == 'push' &&
+        github.event.head_commit.message == 'Jupiter intro: recover 2026-12-14 21:00 MSK'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Verify approved assets
+        run: python3 scripts/jupiter_intro.py --check
+      - name: Publish and verify pins once at 21:00 MSK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN || secrets.MAX_ACCESS_TOKEN || secrets.MAX_TOKEN }}
+          MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID || secrets.MAX_CHANNEL_ID }}
+        run: python3 -u scripts/jupiter_intro.py --send
