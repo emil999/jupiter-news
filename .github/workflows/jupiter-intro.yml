@@ -1,0 +1,26 @@
+name: Jupiter Agency introduction
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/jupiter-intro.yml
+      - scripts/jupiter_intro_access.py
+      - .github/jupiter-intro-check
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'emil999/jupiter-news'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check channel identities, posting and pin permissions without sending
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN || secrets.MAX_ACCESS_TOKEN || secrets.MAX_TOKEN }}
+          MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID || secrets.MAX_CHANNEL_ID }}
+        run: python3 scripts/jupiter_intro_access.py
