@@ -12,6 +12,8 @@ ROOT = Path("ig/reissue-2026-12-14")
 REF = "refs/heads/release/instagram-2026-12-14-corrected"
 REPO = "emil999/jupiter-news"
 ORIGINAL_ID = "17959587375337349"
+REEL_ID = "18009943916793118"
+ACCOUNT = "jupiteragency.ru"
 HEADER = "Обновлённый дайджест Jupiter Agency · 14.12.2026"
 FILES = {
     "01.jpg": "1930ee4e2e845c4b9577f70dc734477f48321e859d1f33239e628401cab95356",
@@ -52,6 +54,14 @@ def check_release():
 
 def find_existing(graph, caption):
     recent = graph.recent(datetime(2026, 12, 14, tzinfo=MSK))
+    ids = {str(item["id"]) for item in recent}
+    if not ids.intersection({REEL_ID, ORIGINAL_ID}):
+        profile = graph.request("GET", graph.user, {"fields": "username"})
+        if not recent or profile.get("username", "").strip().casefold() != ACCOUNT:
+            raise RuntimeError("Не удалось подтвердить аккаунт или прочитать ленту публикаций.")
+        print("Проверено имя аккаунта Instagram.")
+    elif REEL_ID in ids:
+        print("Аккаунт подтверждён по опубликованному Reels.")
     for item in recent:
         text = (item.get("caption") or "").strip()
         if text == caption or text.startswith(HEADER) or (
@@ -59,8 +69,6 @@ def find_existing(graph, caption):
             and "Когда WB переведёт деньги за карточку?" in text
         ):
             return item["id"]
-    if not any(item["id"] == ORIGINAL_ID for item in recent):
-        raise RuntimeError("Исходный выпуск не найден в ленте. Требуется сверка аккаунта.")
     return None
 
 
@@ -72,7 +80,7 @@ def receipt(graph, media_id):
         try:
             row = graph.request("GET", media_id, {"fields": "id,media_type,permalink,timestamp,children{id}"})
             count = len(row.get("children", {}).get("data", []))
-            if (row["id"] == media_id and row["media_type"] == "CAROUSEL_ALBUM" and
+            if (str(row["id"]) == str(media_id) and row["media_type"] == "CAROUSEL_ALBUM" and
                     count == 4 and row.get("permalink") and row.get("timestamp")):
                 print(f"::notice::Instagram CAROUSEL_ALBUM, слайдов {count}, {row['timestamp']} {row['permalink']}")
                 return
@@ -88,7 +96,7 @@ def deliver(graph, urls, caption):
     if existing:
         return receipt(graph, existing)
     marker = Path(".github/instagram-carousel").read_text(encoding="utf-8").strip()
-    if marker != "reissue-2026-12-14-" + FILES["caption.txt"][:12] or os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
+    if marker != "reissue-2026-12-14-" + FILES["caption.txt"][:12] + "-verified" or os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
         raise RuntimeError("Нет сигнала на однократный выпуск. Повторная отправка запрещена.")
     cid = create_container(graph, urls, caption)
     print(f"::notice::Instagram creation_id={cid}", flush=True)
