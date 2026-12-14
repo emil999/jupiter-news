@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from telegram_bot import CHANNEL, BotRejected, Telegram
+from telegram_bot import CHANNEL, BotRejected, Telegram, retry_read
 
 MSK = ZoneInfo("Europe/Moscow")
 DRAFT = Path("telegram/weekly.json")
@@ -59,7 +59,7 @@ def sources(start, fetch=get_page):
     before = None
     for _ in range(6):
         url = FEED if before is None else f"{FEED}?before={before}"
-        page = list(parse_feed(fetch(url)))
+        page = list(parse_feed(retry_read("t.me", lambda: fetch(url))))
         if not page or (before is not None and min(p[0] for p in page) >= before):
             raise RuntimeError("Не удалось прочитать историю канала " + FEED)
         for num, stamp, body in page:

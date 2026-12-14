@@ -6,9 +6,18 @@ on:
   schedule:
     - cron: "7,37 6-19 * * *"
   workflow_dispatch:
+    inputs:
+      reconcile_only:
+        description: "Только сверить неподтверждённые записи, без отправки"
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ["threads_queue.json"]
+    paths:
+      - threads_queue.json
+      - scripts/threads_publish.py
+      - scripts/test_threads.py
+      - .github/workflows/threads.yml
 
 permissions:
   contents: write
@@ -27,13 +36,26 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - name: Check delivery logic offline
+        run: python3 -m unittest discover -b -s scripts -p 'test_threads.py'
       - name: Configure delivery journal
+        id: setup
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
+          # A deployment may reconcile receipts, but must never trigger a new post.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            changes=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- threads_queue.json scripts/threads_publish.py scripts/test_threads.py .github/workflows/threads.yml)
+            if [[ "$changes" == threads_queue.json ]]; then
+              echo 'queue_only=1' >> "$GITHUB_OUTPUT"
+            fi
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           CHECK_ONLY=1 python3 scripts/threads_publish.py
-      - name: Publish due posts
+      - name: Reconcile receipts and publish only when due
         env:
+          RECONCILE_ONLY: ${{ (inputs.reconcile_only || (github.event_name == 'push' && steps.setup.outputs.queue_only != '1')) && '1' || '0' }}
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
           THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
           THREADS_API_HOST: ${{ vars.THREADS_API_HOST }}

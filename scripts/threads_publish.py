@@ -16,7 +16,8 @@
 Секрет репозитория: THREADS_ACCESS_TOKEN. THREADS_USER_ID по желанию
 (без него id берется из /me). Ключи никогда не печатаются в лог.
 """
-import json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import hashlib
+import json, os, subprocess, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -50,8 +51,12 @@ def http(method, url, data=None, timeout=60):
         return 0, {"error": {"message": type(e).__name__}}
 
 
-def err(d):
-    return (d.get("error") or {}).get("message", "нет описания")
+def err(code, body):
+    # Never include the raw response or the URL, which may contain a token.
+    error = body.get("error") if isinstance(body, dict) else None
+    number = error.get("code") if isinstance(error, dict) else None
+    http_status = f"HTTP {code}" if code else "нет ответа"
+    return f"{http_status}, код API {number}" if type(number) is int else http_status
 
 
 def load(path, default):
@@ -68,6 +73,121 @@ def check_text(t, where):
         raise SystemExit(f"{where}: {n} символов, лимит Threads {LIMIT}")
 
 
+class PublishUnconfirmed(RuntimeError):
+    """The publish request may have succeeded. Only reads are safe now."""
+
+
+def comparable(text):
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def fingerprint(post):
+    values = [post["publish_at"], post["text"], post.get("image"), post.get("replies", [])]
+    return hashlib.sha256(json.dumps(values).encode()).hexdigest()
+
+
+def read_graph(path, token, **params):
+    query = urllib.parse.urlencode(dict(params, access_token=token))
+    code, body = http("GET", base() + path + "?" + query, timeout=12)
+    if code != 200 or not isinstance(body, dict) or "error" in body:
+        target = "лента" if "/" in path else "статус контейнера"
+        print(f"::warning::Threads, не удалось получить данные ({target}, {err(code, body)}).")
+        return None
+    return body
+
+
+def find_publication(uid, token, post, part, parent, reserved, now):
+    """None means incomplete evidence, {} means no match, one item means confirmed."""
+    start = reserved - timedelta(seconds=30)
+    end = min(now + timedelta(seconds=30), reserved + timedelta(minutes=10))
+    if end <= start:
+        return None
+    fields = "id,text,timestamp,media_type"
+    fields += ",replied_to,is_reply,is_reply_owned_by_me" if parent else ",owner"
+    path = f"{uid}/replies" if parent else f"{uid}/threads"
+    page = read_graph(path, token, fields=fields, limit=50,
+                      since=int(start.timestamp()), until=int(end.timestamp()))
+    if not page or not isinstance(page.get("data"), list) or (page.get("paging") or {}).get("next"):
+        return None  # Do not infer uniqueness (or absence) from a truncated page.
+    expected = comparable(([post["text"]] + post.get("replies", []))[part])
+    wanted_type = "IMAGE" if not part and post.get("image") else "TEXT_POST"
+    hits = {}
+    for item in page["data"]:
+        if not isinstance(item, dict):
+            return None
+        if not isinstance(item.get("text"), str) or comparable(item["text"]) != expected:
+            continue
+        stamp = datetime.fromisoformat(item["timestamp"])
+        if not start <= stamp <= end:
+            continue
+        if parent:
+            if not (item.get("replied_to") or {}).get("id"):
+                return None
+            if (str(item["replied_to"]["id"]) != str(parent) or
+                    item.get("is_reply") is False or item.get("is_reply_owned_by_me") is False):
+                continue
+        elif str((item.get("owner") or {}).get("id", uid)) != str(uid):
+            continue
+        if item.get("media_type") != wanted_type or not item.get("id"):
+            return None
+        hits[str(item["id"])] = (item, stamp)
+    if len(hits) > 1:
+        return None
+    return next(iter(hits.values()), {})
+
+
+def confirmed(post, record, posted, journal, media_id, published, now):
+    ids = record["media_ids"]
+    if not ids:
+        record["published_at"] = published.astimezone(MSK).isoformat()
+        if post["id"] not in posted:
+            posted.append(post["id"])
+    ids.append(media_id)
+    status = "sent" if len(ids) == 1 + len(post.get("replies", [])) else "replies_due"
+    record.update(status=status, updated_at=now.isoformat())
+    checkpoint(posted, journal, status)
+
+
+def reconcile(post, record, posted, journal, now, uid, token):
+    """No publishing here. A missing post is never permission to resend."""
+    key = post["id"]
+    ids, part = record.get("media_ids"), record.get("part")
+    if (not isinstance(ids, list) or type(part) is not int or part != len(ids)
+            or part > len(post.get("replies", [])) or not record.get("container_id")
+            or record.get("publish_at") != post["publish_at"]
+            or record.get("fingerprint", fingerprint(post)) != fingerprint(post)):
+        print(f"::warning::{key} план или резерв изменён. Требуется ручная сверка.")
+        return False
+    try:
+        reserved = datetime.fromisoformat(record["updated_at"])
+        state = read_graph(str(record["container_id"]), token, fields="status")
+        status = (state or {}).get("status")
+        hit = find_publication(uid, token, post, part, ids[-1] if ids else None, reserved, now)
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        print(f"::warning::{key} неполный ответ Threads. Автоповтор заблокирован.")
+        return False
+    if status not in ("PUBLISHED", "FINISHED", "ERROR", "EXPIRED", "IN_PROGRESS"):
+        status = "UNKNOWN"
+    if hit and status in ("PUBLISHED", "UNKNOWN"):
+        item, stamp = hit
+        media_id = str(item["id"])
+        if any(media_id in other.get("media_ids", []) for other in journal.values()):
+            print(f"::warning::{key} ID уже учтён. Требуется сверка.")
+            return False
+        confirmed(post, record, posted, journal, media_id, stamp, now)
+        print(f"::notice::{key} подтверждён в Threads, часть {part}, ID {media_id}")
+        return True
+    if hit == {} and status in ("EXPIRED", "ERROR"):
+        final = "partial" if ids else "skipped"
+        record.update(status=final, reason="container_" + status.lower(), updated_at=now.isoformat())
+        checkpoint(posted, journal, final)
+        print(f"::warning::{key} контейнер {status}, совпадений нет. Статус {final}.")
+        return False
+    reason = "нет совпадений" if hit == {} else "неоднозначные данные"
+    print(f"::warning::{key} ожидает сверки Threads ({status}, {reason}). Автоповтор заблокирован.")
+    return False
+
+
 def create_and_publish(uid, token, text, image_url=None, reply_to=None, *, reserve):
     data = {"text": text, "access_token": token}
     if image_url:
@@ -77,24 +197,24 @@ def create_and_publish(uid, token, text, image_url=None, reply_to=None, *, reser
     if reply_to:
         data["reply_to_id"] = reply_to
     code, d = http("POST", base() + f"{uid}/threads", data)
-    if code != 200 or "id" not in d:
-        raise RuntimeError("контейнер не создан: " + err(d))
+    if code != 200 or not isinstance(d, dict) or not d.get("id"):
+        raise RuntimeError("контейнер не создан: " + err(code, d))
     cid = d["id"]
     # Meta просит подождать около 30 секунд, пока контейнер обработается
-    for _ in range(12):
-        time.sleep(10 if image_url else 5)
-        code, s = http("GET", base() + f"{cid}?" + urllib.parse.urlencode({"fields": "status,error_message", "access_token": token}))
+    for attempt in range(12):
+        time.sleep(30 if attempt == 0 else (10 if image_url else 5))
+        s = read_graph(str(cid), token, fields="status") or {}
         st = s.get("status")
-        if st == "FINISHED" or (code == 200 and st is None):
+        if st == "FINISHED":
             break
         if st in ("ERROR", "EXPIRED"):
-            raise RuntimeError("контейнер не обработан: " + str(s.get("error_message", st)))
+            raise RuntimeError("контейнер не обработан: " + st)
     else:
         raise RuntimeError("Контейнер не готов, повторим позже")
     reserve(cid)
     code, d = http("POST", base() + f"{uid}/threads_publish", {"creation_id": cid, "access_token": token})
-    if code != 200 or not d.get("id"):
-        raise RuntimeError("отправка требует сверки, повтор заблокирован")
+    if code != 200 or not isinstance(d, dict) or not d.get("id"):
+        raise PublishUnconfirmed(f"Threads ({err(code, d)}), нет подтверждения отправки")
     return d["id"]
 
 
@@ -118,13 +238,14 @@ def main():
     uid = os.environ.get("THREADS_USER_ID", "").strip()
     if not uid:
         code, d = http("GET", base() + "me?" + urllib.parse.urlencode({"fields": "id", "access_token": token}))
-        if code != 200 or "id" not in d:
-            raise SystemExit("Threads не принял ключ: " + err(d))
+        if code != 200 or not isinstance(d, dict) or not d.get("id"):
+            raise SystemExit("Threads не подтвердил аккаунт: " + err(code, d))
         uid = d["id"]
 
     now = datetime.now(MSK)
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    deliver(plan, load(POSTED, []), load(JOURNAL, {}), now, uid, token, repo)
+    deliver(plan, load(POSTED, []), load(JOURNAL, {}), now, uid, token, repo,
+            reconcile_only=os.environ.get("RECONCILE_ONLY") == "1")
 
 
 def checkpoint(posted, journal, status):
@@ -148,7 +269,7 @@ def checkpoint(posted, journal, status):
             git("pull", "--rebase", "origin", "main")
 
 
-def deliver(plan, posted, journal, now, uid, token, repo):
+def deliver(plan, posted, journal, now, uid, token, repo, *, reconcile_only=False):
     dirty = False
     for p in sorted(plan, key=lambda x: x["publish_at"]):
         key = p["id"]
@@ -156,7 +277,12 @@ def deliver(plan, posted, journal, now, uid, token, repo):
         if record.get("status") in {"sent", "skipped", "partial"} or (key in posted and not record):
             continue  # Old entries have unknown status. Never try to publish them again.
         if record.get("status") == "pending":
-            print(f"::warning::{key} ожидает сверки Threads. Автоповтор заблокирован.")
+            reconcile(p, record, posted, journal, now, uid, token)
+            if record["status"] != "pending":
+                dirty = False  # The reconciliation checkpoint included earlier skipped slots.
+            if record["status"] != "replies_due":
+                continue
+        if reconcile_only:
             continue
         at = datetime.strptime(p["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=MSK)
         if at > now:
@@ -169,33 +295,40 @@ def deliver(plan, posted, journal, now, uid, token, repo):
             print(f'{key} — {record["status"]}')
             dirty = True
             continue
+        if ids and record.get("fingerprint", fingerprint(p)) != fingerprint(p):
+            print(f"::warning::{key} план изменён, продолжение заблокировано.")
+            continue
         parts = [p["text"], *p.get("replies", [])]
         for i in range(len(ids), len(parts)):
             if i:
                 time.sleep(5)
             img = RAW_URL.format(repo=repo, path=p["image"]) if not i and p.get("image") else None
             def reserve(cid):
-                record.update(status="pending", part=i, container_id=cid,
+                record.update(status="pending", part=i, container_id=cid, fingerprint=fingerprint(p),
                               updated_at=datetime.now(MSK).isoformat())
                 checkpoint(posted, journal, "pending")
 
-            pid = create_and_publish(uid, token, parts[i], img, reply_to=ids[-1] if ids else None, reserve=reserve)
-            ids.append(pid)
-            if not i:
-                print(f"Опубликован {key}")
-                if key not in posted:
-                    posted.append(key)
-            status = "sent" if len(ids) == len(parts) else "replies_due"
-            record.update(status=status, updated_at=datetime.now(MSK).isoformat())
-            if i == 0:
-                record["published_at"] = record["updated_at"]
-            checkpoint(posted, journal, status)
+            try:
+                pid = create_and_publish(uid, token, parts[i], img,
+                                         reply_to=ids[-1] if ids else None, reserve=reserve)
+            except PublishUnconfirmed:
+                time.sleep(5)
+                if not reconcile(p, record, posted, journal, datetime.now(MSK), uid, token):
+                    raise  # Keep the original error visible. Never repeat a publish call here.
+            else:
+                stamp = datetime.now(MSK)
+                confirmed(p, record, posted, journal, pid, stamp, stamp)
+                if not i:
+                    print(f"Опубликован {key}")
         if len(parts) > 1:
             print(f"Подтверждено ответов — {len(ids)-1}")
         return
     if dirty:
         checkpoint(posted, journal, "пропущенные слоты")
-    print("Нет постов, время которых наступило.")
+    if reconcile_only:
+        print("Сверка Threads завершена без отправки.")
+    else:
+        print("Нет постов, время которых наступило.")
 
 
 if __name__ == "__main__":

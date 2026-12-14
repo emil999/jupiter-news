@@ -3,14 +3,56 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 
 CHANNEL = "@jupiteragency"
 
 
 class BotRejected(RuntimeError):
     """Telegram explicitly rejected a request."""
+
+
+READ_METHODS = {"getMe", "getChat", "getChatMember"}
+TRANSPORT_ERRORS = (OSError, EOFError, HTTPException, ValueError)
+
+
+class TemporaryFailure(RuntimeError):
+    def __init__(self, wait=None):
+        self.wait = wait
+
+
+def transient(code):
+    return isinstance(code, int) and (code in (408, 429) or 500 <= code < 600)
+
+
+def retry_read(label, fetch):
+    """Bound retries to safe reads. Never print an exception containing a bot URL."""
+    for delay in (2, 5, None):
+        wait = None
+        try:
+            return fetch()
+        except urllib.error.HTTPError as error:
+            error.close()
+            if not transient(error.code):
+                raise RuntimeError(f"Telegram {label}, HTTP {error.code}") from None
+            wait = error.headers.get("Retry-After") if error.headers else None
+        except TemporaryFailure as error:
+            wait = error.wait
+        except TRANSPORT_ERRORS:
+            pass
+        if delay is None:
+            break
+        if wait is not None:
+            # Leave long cooldowns to a later scheduled run. Never retry early.
+            if not re.fullmatch(r"[0-9]{1,2}", str(wait)) or int(wait) > 15:
+                break
+            delay = max(delay, int(wait))
+        print(f"::warning::Telegram {label} временно недоступен. Повтор через {delay} с.")
+        time.sleep(delay)
+    raise RuntimeError(f"Нет однозначного ответа Telegram на {label}")
 
 
 class Telegram:
@@ -27,22 +69,45 @@ class Telegram:
             f"https://api.telegram.org/bot{self.token}/{method}", data=data,
             headers={"Content-Type": "application/json"},
         )
+        if method in READ_METHODS:
+            return retry_read(method, lambda: self._request(request, method, reading=True))
+        # Never retry sendMessage here, including on 429, 5xx or malformed JSON.
         try:
-            try:
-                response = urllib.request.urlopen(request, timeout=30)
-            except urllib.error.HTTPError as error:
-                response = error
-            with response:
-                result = json.load(response)
-        except (OSError, ValueError, EOFError):
+            return self._request(request, method, reading=False)
+        except TRANSPORT_ERRORS:
             raise RuntimeError(f"Нет однозначного ответа Telegram на {method}") from None
+
+    @staticmethod
+    def _request(request, method, *, reading):
+        try:
+            response = urllib.request.urlopen(request, timeout=10 if reading else 30)
+        except urllib.error.HTTPError as error:
+            if reading and error.code != 429:
+                if transient(error.code):
+                    raise
+                error.close()
+                raise BotRejected(f"Telegram отклонил {method}, код {error.code}") from None
+            response = error
+        with response:
+            if reading and getattr(response, "code", None) == 429:
+                wait = response.headers.get("Retry-After") if response.headers else None
+                if wait is not None:
+                    raise TemporaryFailure(wait)
+            result = json.load(response)
+        if not isinstance(result, dict):
+            raise ValueError("invalid API response")
         if result.get("ok") is False:
-            code = result.get("error_code", "?")
+            code = result.get("error_code")
+            if reading and transient(code):
+                params = result.get("parameters")
+                raise TemporaryFailure(params.get("retry_after") if isinstance(params, dict) else None)
             if isinstance(code, int) and 400 <= code < 500:
                 raise BotRejected(f"Telegram отклонил {method}, код {code}")
-            raise RuntimeError(f"Нет подтверждения Telegram для {method}, код {code}")
-        if result.get("ok") is not True or "result" not in result:
-            raise RuntimeError(f"Неожиданный ответ Telegram на {method}")
+            if reading:
+                raise TemporaryFailure()
+            raise RuntimeError(f"Нет подтверждения Telegram для {method}")
+        if result.get("ok") is not True or not isinstance(result.get("result"), dict):
+            raise ValueError("invalid API response")
         return result["result"]
 
     def verify(self):

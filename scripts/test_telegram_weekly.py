@@ -3,8 +3,9 @@ import io
 import json
 import os
 import unittest
+import urllib.error
 from datetime import date, datetime
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import telegram_weekly as weekly
 from telegram_bot import BotRejected, Telegram
@@ -88,6 +89,69 @@ class WeeklyTests(Fixture, unittest.TestCase):
                     Telegram().call("sendMessage")
                 self.assertIs(type(err.exception), error_type)
                 self.assertNotIn("123:abc", str(err.exception))
+
+
+class RetryTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "123:abc"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.bot = Telegram()
+        for attr, path in (("open", "urllib.request.urlopen"), ("sleep", "telegram_bot.time.sleep"),
+                           ("output", "telegram_bot.print")):
+            mock = patch(path)
+            setattr(self, attr, mock.start())
+            self.addCleanup(mock.stop)
+
+    def reply(self, **fields):
+        return io.BytesIO(json.dumps(dict(ok=True, result=fields)).encode())
+
+    def error(self, code, wait=None):
+        data = {"ok": False, "error_code": code, "parameters": {"retry_after": wait}}
+        return urllib.error.HTTPError("https://invalid/123:abc", code, "", {},
+                                      io.BytesIO(json.dumps(data).encode()))
+
+    def test_getchat_timeout_and_rate_limit_then_verify(self):
+        self.open.side_effect = [self.reply(id=1), TimeoutError(), self.error(429, 7),
+                                 self.reply(id=-10, type="channel", username="jupiteragency"),
+                                 self.reply(status="administrator", can_post_messages=True)]
+        self.assertEqual(self.bot.verify(), -10)
+        methods = [req.args[0].full_url.split("/")[-1] for req in self.open.call_args_list]
+        self.assertEqual(methods, ["getMe", "getChat", "getChat", "getChat", "getChatMember"])
+        self.assertEqual(self.sleep.call_args_list, [call(2), call(7)])
+
+    def test_bad_json_and_server_error_have_a_limit(self):
+        self.open.side_effect = [io.BytesIO(b""), self.error(503), TimeoutError("123:abc")]
+        with self.assertRaises(RuntimeError) as error:
+            self.bot.call("getMe")
+        self.assertNotIn("123:abc", str(error.exception))
+        self.assertEqual(self.open.call_count, 3)
+        self.assertEqual(self.sleep.call_args_list, [call(2), call(5)])
+
+    def test_access_denied_and_long_cooldown(self):
+        for error, kind in [(self.error(403), BotRejected), (self.error(429, 90), RuntimeError)]:
+            self.open.reset_mock()
+            self.open.side_effect = error
+            with self.assertRaises(kind):
+                self.bot.call("getChatMember")
+            self.open.assert_called_once()
+            self.sleep.assert_not_called()
+
+    def test_send_does_not_retry(self):
+        for error in (TimeoutError(), self.error(503), self.error(429, 3), io.BytesIO(b"bad json")):
+            self.open.reset_mock()
+            self.open.side_effect = [error, self.reply(message_id=7)]
+            with self.assertRaises(RuntimeError):
+                self.bot.call("sendMessage", text="test")
+            self.open.assert_called_once()
+            self.sleep.assert_not_called()
+
+    def test_public_page_retry(self):
+        fetch = Mock(side_effect=[TimeoutError(), '<div data-post="jupiteragency/1">'
+                                  '<div class="tgme_widget_message_text">Пример</div>'
+                                  '<time datetime="2026-12-13T20:59+00:00"></time></div>'])
+        self.assertEqual(weekly.sources(date(2026, 12, 7), fetch)[1]["text"], "Пример")
+        self.assertEqual(fetch.call_count, 2)
 
 
 class DeliveryTests(Fixture, unittest.TestCase):
