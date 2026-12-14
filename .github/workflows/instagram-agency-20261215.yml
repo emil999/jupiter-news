@@ -1,0 +1,43 @@
+name: Instagram agency profile 2026-12-15
+
+on:
+  push:
+    branches: [release/instagram-agency-2026-12-15]
+    paths: ["ig/agency-20261215/*.ready"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jupiter-instagram-agency-20261215
+  cancel-in-progress: false
+
+jobs:
+  agency:
+    if: github.repository == 'emil999/jupiter-news' && github.ref == 'refs/heads/release/instagram-agency-2026-12-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check release and select one new marker
+        id: release
+        run: python3 scripts/instagram_agency.py
+      - name: Verify delivery inputs and Instagram account
+        if: steps.release.outputs.mode == 'verify'
+        env: &instagram
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+        run: python3 scripts/instagram_agency.py verify
+      - name: Publish extra agency carousel and confirm slides
+        if: steps.release.outputs.mode == 'carousel'
+        env: *instagram
+        run: python3 scripts/instagram_agency.py carousel
+      - name: Publish extra agency Reel and confirm permalink
+        if: steps.release.outputs.mode == 'reel'
+        env: *instagram
+        run: python3 scripts/instagram_agency.py reel
