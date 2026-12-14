@@ -11,6 +11,7 @@ from datetime import date, datetime, time as wall_time, timedelta, timezone
 from urllib.parse import quote, urlencode, urlparse
 
 from channel_check import FEED, matches, public_feed, telegram
+import instagram_card
 from instagram_publish import COVER_URL, MAX_AGE, POSTED, QUEUES, caption as legacy_caption
 from instagram_publish import CHINA_CTA, git, graph_base, graph_error, http, is_china, safe_id
 
@@ -115,6 +116,8 @@ def prepared_covers(posts):
     """For missing covers only, require independent full-text evidence from Telegram."""
     rows = None
     for post in posts:
+        if "instagram" in post and not instagram_card.draft(post):
+            print(f"::warning::{post['id']} — проверьте текст Instagram. Используем исходный материал.")
         invalid = False
         try:
             data = cover(post)
@@ -126,9 +129,7 @@ def prepared_covers(posts):
                 rows = public_feed(FEED, telegram)
             if matches(post, rows):
                 try:
-                    from seller_cards import social_card
-                    data = social_card(post)
-                    post["_generated"] = True
+                    data = instagram_card.render(post)
                     if cover_format(data) != "4:5":
                         raise ValueError("Invalid generated JPEG")
                     print(f"{post['id']} — резервная обложка по подтверждённому посту Telegram")
@@ -137,15 +138,14 @@ def prepared_covers(posts):
                     invalid, data = True, None
             else:
                 print(f"{post['id']} — нет подтверждения в Telegram, ждём")
-        elif cover_format(data) == "4:5" and post.get("takeaway"):
-            values = post.get("vk", {})
-            if values.get("before") and values.get("after"):
-                try:
-                    from seller_cards import social_card
-                    data = social_card(post)
-                    post["_generated"] = True
-                except (ImportError, ValueError, OSError, KeyError) as exc:
-                    print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
+        elif cover_format(data) == "4:5" and instagram_card.draft(post):
+            try:
+                rendered = instagram_card.render(post)
+                if cover_format(rendered) != "4:5":
+                    raise ValueError("Invalid generated JPEG")
+                data = rendered
+            except (ImportError, ValueError, OSError, KeyError) as exc:
+                print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
         yield post, data, invalid
 
 
@@ -186,23 +186,10 @@ def host_images(items):
     for path in old[20 - len(names):]:
         path.unlink()
     detail = detail_for(items)
-    extra = None
-    if (detail is None and len(items) == 1 and items[0][0].get("takeaway")
-            and not items[0][0].get("_generated") and cover_format(items[0][1]) == "4:5"):
-        post, first = items[0]
-        try:
-            from seller_cards import card
-            data = card("Практика", "Что проверить", post["takeaway"], portrait=True)
-            if data != first:
-                extra = STORAGE / ("action-" + names[0])
-                extra.write_bytes(data)
-        except (ImportError, ValueError, OSError, KeyError):
-            extra = None
     checkpoint("Instagram: обложки ежедневного дайджеста", [str(STORAGE)])
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
     slides = [STORAGE / name for name in names]
-    detail = detail or extra
     if detail is not None:
         slides.append(detail)
     urls = [f"https://raw.githubusercontent.com/{repo}/{revision}/{quote(path.as_posix())}" for path in slides]
@@ -313,58 +300,41 @@ def candidates(now, posted):
 
 
 def digest_caption(day, posts, details=True):
+    """Keep title, context and action together. Never lead with a detached calculation."""
     header = DIGEST_PREFIX + day.strftime("%d.%m.%Y")
-    blocks, sentences = [], []
+    blocks, choices = [], []
     for index, post in enumerate(posts, 1):
         china = post.get("_china") or is_china(post)
-        title = post.get("title") or post["text"].split("\n", 1)[0]
+        slide = instagram_card.copy_for(post)
         source = post.get("source") or urlparse(post.get("link", "")).hostname or "источник не указан"
-        heading = f"{index}. " + ("Закупки в Китае · " if china else "") + " ".join(title.split())
-        blocks.append([heading, "", "Источник: " + " ".join(source.split())])
+        heading = f"{index}. " + ("Закупки в Китае · " if china else "") + slide.title
+        blocks.append([heading, "", "Источник · " + " ".join(source.split())])
         if not details:
             continue
-        paragraphs, complete = [], []
-        removed_bot_cta = False
-        for paragraph in post["text"].splitlines():
-            keep = []
-            for part in re.split(r"(?<=[.!?…])\s+(?=[А-ЯЁA-Z0-9«])", paragraph.strip()):
-                if not part:
-                    continue
-                if re.search(r"t\.me/|(?:заявк\w*|напишите|оставьте).{0,80}\bбот", part, re.I):
-                    removed_bot_cta = True
-                    continue
-                keep.append(part)
-                if re.search(r"[.!?…][»”)]?$", part) and part.rstrip(".!?…").casefold() != title.rstrip(".!?…").casefold():
-                    complete.append(part)
-            if keep:
-                paragraphs.append(" ".join(keep))
-        if len(posts) == 1:
-            if removed_bot_cta and china:
+        fact = slide.fact
+        if slide.kind == "example" and fact and "условный пример" not in fact.lower():
+            fact = "Условный пример. " + fact
+        if len(posts) == 1 and not instagram_card.draft(post):
+            paragraphs = list(instagram_card.paragraphs(post))
+            if china and re.search(r"t\.me/|\bбот(?:а|е|у|ом)?\b", post["text"], re.I):
                 paragraphs.append(CHINA_CTA)
-            body = "\n\n".join(paragraphs)
-            # Normal queue entries are <=600 characters. Preserve their full paragraphs.
-            if body and len("\n\n".join([header, heading, body, blocks[-1][2]])) <= 2200:
-                blocks[-1][1] = body
-        takeaway = post.get("takeaway", "").strip()
-        if takeaway and len(takeaway) <= 105 and not re.search(r"https?://|t\.me/|\bбот", takeaway, re.I):
-            complete = [takeaway] + [s for s in complete if s != takeaway]
-        sentences.append(complete)
+            full = "\n\n".join(paragraphs)
+            if full and len("\n\n".join([header, heading, full, blocks[-1][2]])) <= 2200:
+                fact = full
+        choices.append((fact, slide.action))
 
-    def format_caption():
-        return "\n\n".join([header] + ["\n".join(part for part in block if part) for block in blocks])
+    def formatted():
+        return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks])
 
-    if details and not (len(posts) == 1 and blocks[0][1]):
-        # Start with every title and source. Distribute the spare space in rounds
-        # without dropping a slide or chopping off the end of a statement.
-        rounds = len(sentences[0]) if len(posts) == 1 else (2 if len(posts) <= 4 else 1)
-        for sentence_no in range(rounds):
-            for block, choices in zip(blocks, sentences):
-                if sentence_no >= len(choices):
-                    continue
-                addition = choices[sentence_no]
-                if len(format_caption()) + len(addition) + 1 <= 2200:
-                    block[1] += (" " if block[1] else "") + addition
-    return format_caption()
+    # Reserve room for every title and source, then complete facts before any actions.
+    for field in range(2):
+        for block, pair in zip(blocks, choices):
+            part = pair[field]
+            if not part or (field == 1 and not block[1]):
+                continue
+            if len(formatted()) + len(part) + 1 <= 2200:
+                block[1] += ("\n" if block[1] else "") + part
+    return formatted()
 
 
 def digest_in_feed(recent, day, last):
