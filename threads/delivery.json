@@ -74,5 +74,14 @@
   "fingerprint": "2e29949bb57721d766a1eb38daa36e84196196733128db6beb7d9affc54bdfde",
   "updated_at": "2026-12-14T15:02:45.926990+03:00",
   "published_at": "2026-12-14T15:02:45.926990+03:00"
+ },
+ "2026-12-14-18-novyy-ili-staryy": {
+  "publish_at": "2026-12-14 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999493881903919",
+  "fingerprint": "2199f417751318d7fee67a755ec2ac08da34f50e3ca7519ee95e8d0347526646",
+  "updated_at": "2026-12-14T18:02:45.566884+03:00"
  }
 }
