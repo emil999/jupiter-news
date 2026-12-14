@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError
 
-from jupiter_intro_access import MAX_API, MAX_URL, NoRedirect, Stop, check_max, check_telegram, max_get
+from jupiter_intro_access import MAX_API, MAX_URL, NoRedirect, Stop, check_max, check_telegram
 from telegram_bot import Telegram
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,19 +148,6 @@ def send_max(channel, post, photo):
     return mid, url, result["timestamp"] / 1000, image
 
 
-def pin_max(channel, mid):
-    path = f"/chats/{channel}/pin"
-    if max_call("PUT", path, {"message_id": mid, "notify": False}).get("success") is not True:
-        return False
-    for delay in (0, 2, 3):
-        time.sleep(delay)
-        result = max_get(path)
-        msg = result.get("message") or result
-        if (msg.get("body") or {}).get("mid") == mid:
-            return True
-    return False
-
-
 def new_attempt(name, check):
     if (ROOT / "intro" / (name + ".json")).exists():
         raise Stop("Уже есть журнал попытки. Повтор заблокирован")
@@ -184,12 +171,14 @@ def deliver(name, attempt, content, send, pin):
     # If recording the receipt fails, the pending reservation still prevents resending.
     # Do not let a transient GitHub write failure prevent pinning a known message.
     try:
-        if can_pin and pin(channel, mid):
+        if name == "max":
+            print("::notice::MAX — владелец закрепит пост вручную.", flush=True)
+        elif can_pin and pin(channel, mid):
             record["status"] = "pinned"
             print(f"::notice::{name} — закрепление подтверждено {mid}", flush=True)
     finally:
         save(name, record, sha)
-    if record["status"] != "pinned":
+    if name == "telegram" and record["status"] != "pinned":
         raise Stop("Пост опубликован, закрепление не подтверждено")
     if not image:
         raise Stop("Нужно сверить обложку опубликованного поста")
@@ -208,7 +197,7 @@ def publish(content):
     failed = False
     for name, check, send, pin in [
             ("telegram", check_telegram, send_telegram, pin_telegram),
-            ("max", check_max, send_max, pin_max)]:
+            ("max", check_max, send_max, None)]:
         if name == "max" and not os.environ.get("MAX_BOT_TOKEN", "").strip():
             print("::warning::MAX — MAX_BOT_TOKEN не настроен, отправки в MAX не будет.")
             continue

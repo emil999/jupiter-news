@@ -116,7 +116,13 @@ class IntroTest(unittest.TestCase):
                           return_value={"id": -1, "pinned_message": {"message_id": 6}}):
             self.assertFalse(intro.pin_telegram(-1, 5))
             self.assertTrue(intro.pin_telegram(-1, 6))
-        intro.request.return_value = {"success": True}
-        with patch.object(intro, "max_get", return_value={"message": {"body": {"mid": "mid.6"}}}):
-            self.assertFalse(intro.pin_max(-1, "mid.5"))
-            self.assertTrue(intro.pin_max(-1, "mid.6"))
+
+    def test_max_pin_is_manual_even_for_an_admin(self):
+        send = Mock(return_value=("mid.6", intro.MAX_URL + "/sample", intro.START, True))
+        pin = Mock()
+        with patch.object(intro, "save") as save:
+            intro.deliver("max", (-1, True, {}, "sha"), self.materials, send, pin)
+        send.assert_called_once()
+        pin.assert_not_called()
+        intro.request.assert_not_called()
+        self.assertEqual(save.call_args.args[1]["status"], "sent")
