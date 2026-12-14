@@ -62,5 +62,14 @@
   "container_id": "17999442647903919",
   "updated_at": "2026-12-14T12:02:15.954012+03:00",
   "published_at": "2026-12-14T12:02:15.954012+03:00"
+ },
+ "2026-12-14-15-sverka-vyplat": {
+  "publish_at": "2026-12-14 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999465075903919",
+  "fingerprint": "2e29949bb57721d766a1eb38daa36e84196196733128db6beb7d9affc54bdfde",
+  "updated_at": "2026-12-14T15:02:40.664570+03:00"
  }
 }
