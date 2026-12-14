@@ -89,11 +89,14 @@
  },
  "2026-12-14-21-kitay-dokumenty": {
   "publish_at": "2026-12-14 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17891486781691124"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "17999526317903919",
   "fingerprint": "fef950ba97c2ee732b6a3e4db977d034365a807f3d0bdcc970dbea8030c29b32",
-  "updated_at": "2026-12-14T21:02:38.686763+03:00"
+  "updated_at": "2026-12-14T21:02:42.721711+03:00",
+  "published_at": "2026-12-14T21:02:42.721711+03:00"
  }
 }
