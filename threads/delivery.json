@@ -99,5 +99,14 @@
   "fingerprint": "fef950ba97c2ee732b6a3e4db977d034365a807f3d0bdcc970dbea8030c29b32",
   "updated_at": "2026-12-14T21:03:26.295595+03:00",
   "published_at": "2026-12-14T21:02:42.721711+03:00"
+ },
+ "2026-12-15-09-opisanie-dlya-pokupatelya": {
+  "publish_at": "2026-12-15 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999610497903919",
+  "fingerprint": "be2070ecc49de2566bdaf774eacac4a223a8415dce9d87cc25a6a5363aad638f",
+  "updated_at": "2026-12-15T09:02:39.558790+03:00"
  }
 }
