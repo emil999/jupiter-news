@@ -147,5 +147,14 @@
   "fingerprint": "feaa9887e61b4482c319cf86327d8709df2e8d9a2465dcc32988051f7aa9d98b",
   "updated_at": "2026-12-15T18:02:45.616192+03:00",
   "published_at": "2026-12-15T18:02:45.616192+03:00"
+ },
+ "2026-12-15-21-skidka-okupitsya": {
+  "publish_at": "2026-12-15 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999715518903919",
+  "fingerprint": "0be1a8e65d0aa4ed72e7ff5d341e13d722ea7536d16c8e8f264dcf0528c403b2",
+  "updated_at": "2026-12-15T21:02:38.867223+03:00"
  }
 }
