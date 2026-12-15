@@ -126,11 +126,14 @@
  },
  "2026-12-15-15-ozon-dostavka-do-sc": {
   "publish_at": "2026-12-15 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18142661788645891"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999653262903919",
   "fingerprint": "0369d3584bd9a924400d562f314a09dfa1f600cfd13f7972b8ab4ccf3753d536",
-  "updated_at": "2026-12-15T15:02:38.555380+03:00"
+  "updated_at": "2026-12-15T15:02:42.689825+03:00",
+  "published_at": "2026-12-15T15:02:42.689825+03:00"
  }
 }
