@@ -153,11 +153,11 @@
   "media_ids": [
    "18147548872612409"
   ],
-  "status": "replies_due",
-  "part": 0,
-  "container_id": "17999715518903919",
+  "status": "pending",
+  "part": 1,
+  "container_id": "17999715551903919",
   "fingerprint": "0be1a8e65d0aa4ed72e7ff5d341e13d722ea7536d16c8e8f264dcf0528c403b2",
-  "updated_at": "2026-12-15T21:02:43.743475+03:00",
+  "updated_at": "2026-12-15T21:03:21.937962+03:00",
   "published_at": "2026-12-15T21:02:43.743475+03:00"
  }
 }
