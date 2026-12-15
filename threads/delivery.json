@@ -138,11 +138,14 @@
  },
  "2026-12-15-18-format-obucheniya": {
   "publish_at": "2026-12-15 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17966637183000275"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999685737903919",
   "fingerprint": "feaa9887e61b4482c319cf86327d8709df2e8d9a2465dcc32988051f7aa9d98b",
-  "updated_at": "2026-12-15T18:02:40.865993+03:00"
+  "updated_at": "2026-12-15T18:02:45.616192+03:00",
+  "published_at": "2026-12-15T18:02:45.616192+03:00"
  }
 }
