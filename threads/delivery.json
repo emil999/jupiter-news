@@ -102,11 +102,14 @@
  },
  "2026-12-15-09-opisanie-dlya-pokupatelya": {
   "publish_at": "2026-12-15 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18085736636440351"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999610497903919",
   "fingerprint": "be2070ecc49de2566bdaf774eacac4a223a8415dce9d87cc25a6a5363aad638f",
-  "updated_at": "2026-12-15T09:02:39.558790+03:00"
+  "updated_at": "2026-12-15T09:02:45.321489+03:00",
+  "published_at": "2026-12-15T09:02:45.321489+03:00"
  }
 }
