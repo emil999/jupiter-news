@@ -114,11 +114,14 @@
  },
  "2026-12-15-12-wb-sudy": {
   "publish_at": "2026-12-15 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18171917395499432"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999630345903919",
   "fingerprint": "43d48dde57623a035b9a71aaba418052569eb3346ea3ab55bfbd0bff3adad7f5",
-  "updated_at": "2026-12-15T12:02:39.093818+03:00"
+  "updated_at": "2026-12-15T12:02:44.209705+03:00",
+  "published_at": "2026-12-15T12:02:44.209705+03:00"
  }
 }
