@@ -163,11 +163,14 @@
  },
  "2026-12-16-09-odno-predlozhenie": {
   "publish_at": "2026-12-16 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17955629106054393"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999797766903919",
   "fingerprint": "2a61f1f4feec2aa1a1ca4bc5215153e0d722291ea84f3e1a7d11b50ed4d67f5a",
-  "updated_at": "2026-12-16T09:02:38.733109+03:00"
+  "updated_at": "2026-12-16T09:02:42.728847+03:00",
+  "published_at": "2026-12-16T09:02:42.728847+03:00"
  }
 }
