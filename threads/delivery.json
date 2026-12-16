@@ -172,5 +172,14 @@
   "fingerprint": "2a61f1f4feec2aa1a1ca4bc5215153e0d722291ea84f3e1a7d11b50ed4d67f5a",
   "updated_at": "2026-12-16T09:02:42.728847+03:00",
   "published_at": "2026-12-16T09:02:42.728847+03:00"
+ },
+ "2026-12-16-12-vtoraya-ploshchadka": {
+  "publish_at": "2026-12-16 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999817449903919",
+  "fingerprint": "96795ae4a793cec19d0fd87c9de4088fbb4912fd7d06df6b178b0156fdaa83d2",
+  "updated_at": "2026-12-16T12:02:37.908522+03:00"
  }
 }
