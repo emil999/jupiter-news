@@ -212,11 +212,14 @@
  },
  "2026-12-16-21-mif-malaya-marzha": {
   "publish_at": "2026-12-16 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17928459873449571"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "17999913065903919",
   "fingerprint": "7b6ace0131fa58e5cb061130dbad7165d8b4d5a68c680aa096afe6782da05cfc",
-  "updated_at": "2026-12-16T21:02:40.803375+03:00"
+  "updated_at": "2026-12-16T21:02:46.113768+03:00",
+  "published_at": "2026-12-16T21:02:46.113768+03:00"
  }
 }
