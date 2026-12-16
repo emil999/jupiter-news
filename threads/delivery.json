@@ -160,5 +160,14 @@
   "fingerprint": "0be1a8e65d0aa4ed72e7ff5d341e13d722ea7536d16c8e8f264dcf0528c403b2",
   "updated_at": "2026-12-15T21:03:27.416254+03:00",
   "published_at": "2026-12-15T21:02:43.743475+03:00"
+ },
+ "2026-12-16-09-odno-predlozhenie": {
+  "publish_at": "2026-12-16 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999797766903919",
+  "fingerprint": "2a61f1f4feec2aa1a1ca4bc5215153e0d722291ea84f3e1a7d11b50ed4d67f5a",
+  "updated_at": "2026-12-16T09:02:38.733109+03:00"
  }
 }
