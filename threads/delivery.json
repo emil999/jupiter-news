@@ -197,5 +197,14 @@
   "fingerprint": "6cdf444035b7b66f355be0f0370811cf067a59f5aa63b7dc82571306aadb103c",
   "updated_at": "2026-12-16T15:02:50.888983+03:00",
   "published_at": "2026-12-16T15:02:50.888983+03:00"
+ },
+ "2026-12-16-18-ozon-fashion-4-dnya": {
+  "publish_at": "2026-12-16 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999880542903919",
+  "fingerprint": "06d2ca1246aa25631dcb974872eefb7529aec2a773319a07560b6126a616ea05",
+  "updated_at": "2026-12-16T18:02:38.980829+03:00"
  }
 }
