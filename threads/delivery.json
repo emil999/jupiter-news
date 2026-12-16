@@ -176,13 +176,14 @@
  "2026-12-16-12-vtoraya-ploshchadka": {
   "publish_at": "2026-12-16 12:00",
   "media_ids": [
-   "17917517055575564"
+   "17917517055575564",
+   "18122001356103662"
   ],
-  "status": "pending",
+  "status": "sent",
   "part": 1,
   "container_id": "17999817515903919",
   "fingerprint": "96795ae4a793cec19d0fd87c9de4088fbb4912fd7d06df6b178b0156fdaa83d2",
-  "updated_at": "2026-12-16T12:03:21.139903+03:00",
+  "updated_at": "2026-12-16T12:03:25.811684+03:00",
   "published_at": "2026-12-16T12:02:42.397283+03:00"
  }
 }
