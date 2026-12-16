@@ -185,5 +185,14 @@
   "fingerprint": "96795ae4a793cec19d0fd87c9de4088fbb4912fd7d06df6b178b0156fdaa83d2",
   "updated_at": "2026-12-16T12:03:25.811684+03:00",
   "published_at": "2026-12-16T12:02:42.397283+03:00"
+ },
+ "2026-12-16-15-ozon-sbor-otzyvov": {
+  "publish_at": "2026-12-16 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999845934903919",
+  "fingerprint": "6cdf444035b7b66f355be0f0370811cf067a59f5aa63b7dc82571306aadb103c",
+  "updated_at": "2026-12-16T15:02:46.205288+03:00"
  }
 }
