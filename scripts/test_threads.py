@@ -76,6 +76,34 @@ class DeliveryTest(unittest.TestCase):
         return dict({"id": "p1", "text": "x", "timestamp": self.now.isoformat(),
                      "media_type": "TEXT_POST", "owner": {"id": "uid"}}, **kw)
 
+    def test_stale_finished_requires_two_reads_and_cannot_repost(self):
+        self.pending()
+        self.now += timedelta(days=3)
+        with patch.object(th, "http", side_effect=[(200, {"status": "FINISHED"}),
+                          (200, {"data": []}), (200, {"data": []})]) as api:
+            th.deliver(self.plan, self.done, self.log, self.now, "uid", "unused", "example/test",
+                       reconcile_only=True)
+            self.send()
+        self.assertEqual(self.log["one"]["status"], "closed_unconfirmed")
+        self.assertEqual(self.log["one"]["container_id"], "c1")
+        self.assertEqual(self.done, [])
+        self.assertEqual([c.args[0] for c in api.call_args_list], ["GET"]*3)
+        self.assertNotEqual(api.call_args_list[1].args[1], api.call_args_list[2].args[1])
+        self.save.assert_called_once()
+
+    def test_incomplete_or_conflicting_wide_check_cannot_close(self):
+        self.pending()
+        late = self.post(timestamp=(self.now+timedelta(minutes=30)).isoformat())
+        self.now += timedelta(days=3)
+        for outcome in [(200, {"data": [late]}), (200, {"data": [], "paging": {"next": "x"}}),
+                        (200, {"data": [{}]}), (503, {})]:
+            with patch.object(th, "http", side_effect=[(200, {"status": "FINISHED"}),
+                              (200, {"data": []}), outcome]):
+                self.send()
+            self.assertEqual(self.log["one"]["status"], "pending")
+            self.assertEqual(self.done, [])
+            self.save.assert_not_called()
+
     def test_confirm_from_feed_after_timeout(self):
         self.plan[0]["replies"] = []
         def query(method, url, *args, **kwargs):

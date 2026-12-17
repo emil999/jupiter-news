@@ -96,10 +96,10 @@ def read_graph(path, token, **params):
     return body
 
 
-def find_publication(uid, token, post, part, parent, reserved, now):
+def find_publication(uid, token, post, part, parent, reserved, now, *, minutes=10):
     """None means incomplete evidence, {} means no match, one item means confirmed."""
     start = reserved - timedelta(seconds=30)
-    end = min(now + timedelta(seconds=30), reserved + timedelta(minutes=10))
+    end = min(now + timedelta(seconds=30), reserved + timedelta(minutes=minutes))
     if end <= start:
         return None
     fields = "id,text,timestamp,media_type"
@@ -115,7 +115,9 @@ def find_publication(uid, token, post, part, parent, reserved, now):
     for item in page["data"]:
         if not isinstance(item, dict):
             return None
-        if not isinstance(item.get("text"), str) or comparable(item["text"]) != expected:
+        if not isinstance(item.get("text"), str):
+            return None
+        if comparable(item["text"]) != expected:
             continue
         stamp = datetime.fromisoformat(item["timestamp"])
         if not start <= stamp <= end:
@@ -163,6 +165,19 @@ def reconcile(post, record, posted, journal, now, uid, token):
         state = read_graph(str(record["container_id"]), token, fields="status")
         status = (state or {}).get("status")
         hit = find_publication(uid, token, post, part, ids[-1] if ids else None, reserved, now)
+        # FINISHED only describes a prepared container. Two complete reads,
+        # including a wider window, can retire an old reservation without
+        # ever asserting the post was sent or authorizing another attempt.
+        if (hit == {} and status == "FINISHED" and now - reserved >= timedelta(hours=48)
+                and not ids and key not in posted):
+            wide = find_publication(uid, token, post, part, None, reserved, now, minutes=120)
+            if wide == {}:
+                record.update(status="closed_unconfirmed", reason="finished_no_match_10m_120m",
+                              reserved_at=record["updated_at"], updated_at=now.isoformat(),
+                              fingerprint=fingerprint(post))
+                checkpoint(posted, journal, "closed_unconfirmed")
+                print(f"::warning::{key} отправка не подтверждена за 48 ч. Закрыто без повтора.")
+                return False
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         print(f"::warning::{key} неполный ответ Threads. Автоповтор заблокирован.")
         return False
@@ -274,7 +289,7 @@ def deliver(plan, posted, journal, now, uid, token, repo, *, reconcile_only=Fals
     for p in sorted(plan, key=lambda x: x["publish_at"]):
         key = p["id"]
         record = journal.get(key, {})
-        if record.get("status") in {"sent", "skipped", "partial"} or (key in posted and not record):
+        if record.get("status") in {"sent", "skipped", "partial", "closed_unconfirmed"} or (key in posted and not record):
             continue  # Old entries have unknown status. Never try to publish them again.
         if record.get("status") == "pending":
             reconcile(p, record, posted, journal, now, uid, token)
