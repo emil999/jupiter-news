@@ -257,5 +257,14 @@
   "fingerprint": "bc5e245404306386d5272b3db65a08e5d42115e19d47ec697e273fb9511c7e9e",
   "updated_at": "2026-12-17T15:02:41.606215+03:00",
   "published_at": "2026-12-17T15:02:41.606215+03:00"
+ },
+ "2026-12-17-18-prazdniki-vesny": {
+  "publish_at": "2026-12-17 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000069056903919",
+  "fingerprint": "6201eb035824da28109dcbb1e0bc7894f2d58bbd4b512f228b0f5811ee8e2307",
+  "updated_at": "2026-12-17T18:03:02.538168+03:00"
  }
 }
