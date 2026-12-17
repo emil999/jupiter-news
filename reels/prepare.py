@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from playwright.async_api import async_playwright
+from check_export import check_export
 from render import CUTS, FPS, TOTAL, build_html, make_track
 from voiceover import MIX_FILTER, RATE, validate_voiceover
 
@@ -31,7 +32,7 @@ def checked_captions(script, wav):
             raise ValueError("Нужен 30-секундный WAV mono PCM 16 bit 44,1 кГц")
         signal = np.frombuffer(src.readframes(src.getnframes()), dtype="<i2")
     blocks = wav.with_suffix(".srt").read_text(encoding="utf-8").strip().split("\n\n")
-    lines = []
+    lines, timings = [], []
     for n, (block, cue, a, b) in enumerate(zip(blocks, script["voiceover"], CUTS[:-1], CUTS[1:], strict=True)):
         number, timing, caption = block.splitlines()
         start, stop = map(seconds, timing.split(" --> "))
@@ -40,12 +41,14 @@ def checked_captions(script, wav):
                 or caption != expected or not signal[round(start*RATE):round(stop*RATE)].any()):
             raise ValueError(f"{script['id']}, реплика {n+1}: проверьте SRT, WAV и сценарий")
         caption = re.sub(r"(?<=\d) (?=\d{3}\b|₽|%|см\b)", "\u00a0", caption)
+        timings.append((start, stop))
         lines.append(f'<div class="subtitle" data-on="{start}" data-off="{min(stop+.24,b)}">{html.escape(caption)}</div>')
-    return lines
+    return lines, timings
 
 
 def page_html(script, wav):
-    captions = iter(checked_captions(script, wav))
+    lines, timings = checked_captions(script, wav)
+    captions = iter(lines)
     if script["series"] not in {"calculation", "china", "card"}:
         raise ValueError("Неизвестный дизайн")
     page = build_html(script)
@@ -62,18 +65,19 @@ def page_html(script, wav):
         node.style.visibility = t >= +node.dataset.on && t < +node.dataset.off ? 'visible' : 'hidden';
     };"""
     return (page.replace("</style>", css+"</style>").replace("<body>", f'<body class="{script["series"]}">')
-            .replace("</script>", js+"</script>"))
+            .replace("</script>", js+"</script>")), timings
 
 
-async def capture(browser, page, folder, inspect):
+async def capture(browser, page, folder, inspect, timings):
     pg = await browser.new_page(viewport={"width": 1080, "height": 1920}, offline=True)
     try:
         await pg.set_content(page)
         errors = await pg.evaluate("checkFrames()")
         session = await pg.context.new_cdp_session(pg)
-        times = [a+1.6 for a in CUTS[:-1]] if inspect else (i/FPS for i in range(int(FPS*TOTAL)))
+        indices = [round((a+b)*FPS/2) for a,b in timings] if inspect else range(int(FPS*TOTAL))
         if not errors or inspect:
-            for n, t in enumerate(times):
+            for n in indices:
+                t = n/FPS
                 await pg.evaluate("t=>renderFrame(t)", t)
                 shot = await session.send("Page.captureScreenshot", {"format": "jpeg", "quality": 91,
                                                                      "optimizeForSpeed": True})
@@ -83,7 +87,7 @@ async def capture(browser, page, folder, inspect):
         await pg.close()
 
 
-def mux(directory, name, wav, dest):
+def mux(directory, name, wav, dest, timings):
     music = directory / "music.wav"
     make_track(name, str(music), TOTAL)
     with tempfile.TemporaryDirectory(dir=dest.parent) as stage:
@@ -94,6 +98,7 @@ def mux(directory, name, wav, dest):
                         "-crf", "20", "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                         "-ac", "2", "-metadata:s:a:0", "language=rus", "-use_editlist", "0", "-movflags",
                         "+faststart", str(out)], check=True)
+        check_export(out, wav, timings, directory, FPS)
         os.replace(out, dest)
 
 
@@ -113,17 +118,17 @@ async def main():
             if not re.fullmatch("[a-z0-9-]+", key):
                 raise ValueError(key)
             wav = args.voice / (key+".wav")
-            page = page_html(scripts[key], wav)
+            page, timings = page_html(scripts[key], wav)
             with tempfile.TemporaryDirectory() as tmp:
                 folder = args.output / key if args.inspect else Path(tmp)
                 folder.mkdir(exist_ok=True)
-                errors = await capture(browser, page, folder, args.inspect)
+                errors = await capture(browser, page, folder, args.inspect, timings)
                 if errors:
                     failures.append((key, errors))
                     print(key, errors, flush=True)
                     continue
                 if not args.inspect:
-                    mux(folder, key, wav, args.output / (key+".mp4"))
+                    mux(folder, key, wav, args.output / (key+".mp4"), timings)
                 print(key, "OK", flush=True)
         await browser.close()
     if failures:

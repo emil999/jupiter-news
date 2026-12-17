@@ -13,6 +13,8 @@ on:
       - "scripts/review_reels.py"
       - "scripts/test_reel_assets.py"
       - "reels/prepare.py"
+      - "reels/check_export.py"
+      - "reels/test_export.py"
       - "reels/editions.css"
       - "reels/frame_check.js"
       - "reels/study.py"
@@ -53,6 +55,7 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_reel_assets.py'
           python3 scripts/review_reels.py --days 7
           python3 -m pip install -q -r reels/requirements-voice.txt
+          python3 -m unittest discover -s reels
           bash reels/setup_voice.sh "$RUNNER_TEMP/supertonic3-f2"
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             python3 reels/check_voice.py --all
