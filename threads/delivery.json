@@ -47,10 +47,13 @@
  "2026-12-14-09-proverit-gipotezu": {
   "publish_at": "2026-12-14 09:00",
   "media_ids": [],
-  "status": "pending",
+  "status": "closed_unconfirmed",
   "part": 0,
   "container_id": "17999422979903919",
-  "updated_at": "2026-12-14T09:02:19.963594+03:00"
+  "updated_at": "2026-12-18T01:47:46.109157+03:00",
+  "reason": "finished_no_match_10m_120m",
+  "reserved_at": "2026-12-14T09:02:19.963594+03:00",
+  "fingerprint": "9e23b7e0d6bcb31d0555dc6d326bef7fc9f6493e5268625992e8699a09f4fc91"
  },
  "2026-12-14-12-oshibka-reklama-bez-otzyvov": {
   "publish_at": "2026-12-14 12:00",
