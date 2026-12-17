@@ -272,11 +272,14 @@
  },
  "2026-12-17-21-kitay-novyy-god": {
   "publish_at": "2026-12-17 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18105253283537549"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18000098867903919",
   "fingerprint": "761c8af3ce0c0ad9853c43c09bdcf3f10727cf75caceff4098a56e636245577a",
-  "updated_at": "2026-12-17T21:02:37.958473+03:00"
+  "updated_at": "2026-12-17T21:02:42.479618+03:00",
+  "published_at": "2026-12-17T21:02:42.479618+03:00"
  }
 }
