@@ -221,5 +221,14 @@
   "fingerprint": "7b6ace0131fa58e5cb061130dbad7165d8b4d5a68c680aa096afe6782da05cfc",
   "updated_at": "2026-12-16T21:02:46.113768+03:00",
   "published_at": "2026-12-16T21:02:46.113768+03:00"
+ },
+ "2026-12-17-09-konversiya-v-korzinu": {
+  "publish_at": "2026-12-17 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "17999995568903919",
+  "fingerprint": "130ff45802adc800c0b3f6a3bbe1bdd11ed83f8cb44377f98915d3c97574df14",
+  "updated_at": "2026-12-17T09:02:37.160936+03:00"
  }
 }
