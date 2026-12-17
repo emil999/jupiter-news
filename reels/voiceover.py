@@ -52,26 +52,41 @@ def validate_voiceover(script, duration):
     return cues
 
 
-# Подсказки для конкретного русского пресета. Пишем слова и субтитры обычным
-# русским языком. Модель иногда разбивает «пятьдесят» на «пять» и «десять».
+# Только для F2. Меняем целые слова перед синтезом, в том числе внутри сумм.
+# Для омографов с разными ударениями подсказку ставим в конкретной реплике.
+ACUTE = "\u0301"
+RUSSIAN_WORD = re.compile(r"(?<![\w\u0301])[а-яА-ЯёЁ][а-яА-ЯёЁ\u0301]*(?![\w\u0301])")
+STRESSED_WORDS = (
+    "а́кта", "а́кту", "а́ктом", "а́кте", "а́кты", "а́ктов", "а́ктам", "а́ктами", "а́ктах",
+    "оди́ннадцать", "двена́дцать", "трина́дцать", "четы́рнадцать", "пятна́дцать",
+    "шестна́дцать", "семна́дцать", "восемна́дцать", "девятна́дцать",
+    "две́сти", "три́ста", "четы́реста", "пятьсо́т", "шестьсо́т", "семьсо́т",
+    "восемьсо́т", "девятьсо́т", "со́рок", "во́семьдесят",
+    "скла́ды", "равны́", "неде́лям", "су́мок", "ноутбу́ка", "строка́",
+)
 PRONUNCIATION = {
-    "сорок": "со́рок",
-    "шестьсот": "шестьсо́т",
+    **{word.replace(ACUTE, ""): word for word in STRESSED_WORDS},
+    # У F2 встречается раздельное чтение десятков.
     "пятьдесят": "пидеся́т",
     "шестьдесят": "шесдеся́т",
-    "восемьдесят": "во́семьдесят",
 }
 
 
 def spoken_form(text):
     def hint(match):
         word = match.group()
-        value = PRONUNCIATION.get(word.lower())
+        # Знак ударения не должен разрывать слово или получать второй акцент.
+        key = word.replace(ACUTE, "").lower()
+        value = PRONUNCIATION.get(key)
+        # «Платить за места́», но «нет ме́ста».
+        if key == "места" and re.search(r"\bза\s+$", text[:match.start()], re.I):
+            value = "места́"
         if not value:
             return word
         return value.capitalize() if word[0].isupper() else value
 
-    return re.sub(r"\b[а-яА-ЯёЁ]+\b", hint, text)
+    text = unicodedata.normalize("NFC", text)
+    return RUSSIAN_WORD.sub(hint, text)
 
 
 class RussianVoice:
@@ -183,7 +198,7 @@ def render_voiceover(script, duration, directory):
         sound = fit_phrase(raw, stop - start, f"{script['id']}, фраза {i+1}")
         end = start + len(sound)
         buffer[start:end] = sound
-        caption = " ".join(cue.get("caption", cue["text"]).split())
+        caption = " ".join(cue.get("caption", cue["text"]).replace(ACUTE, "").split())
         captions.append(f"{i+1}\n{srt_time(start)} --> {srt_time(end)}\n{caption}\n")
     output = directory / "voice.wav"
     with wave.open(str(output), "wb") as wav:
