@@ -245,5 +245,14 @@
   "fingerprint": "7ce2429ec0ca106f2d8b9ea2a98d5b19bdc579155b23faef31197ba37e2db0d7",
   "updated_at": "2026-12-17T12:02:43.550059+03:00",
   "published_at": "2026-12-17T12:02:43.550059+03:00"
+ },
+ "2026-12-17-15-pokupayut-vmeste": {
+  "publish_at": "2026-12-17 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000040904903919",
+  "fingerprint": "bc5e245404306386d5272b3db65a08e5d42115e19d47ec697e273fb9511c7e9e",
+  "updated_at": "2026-12-17T15:02:37.195289+03:00"
  }
 }
