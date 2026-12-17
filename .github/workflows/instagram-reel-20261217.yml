@@ -1,0 +1,39 @@
+name: Instagram corrected Reel 2026-12-17
+
+on:
+  push:
+    branches: [release/instagram-reel-2026-12-17-corrected]
+    paths: ["ig/reissue-20261217/*.ready"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jupiter-instagram-reel-corrected-20261217
+  cancel-in-progress: false
+
+jobs:
+  corrected:
+    if: github.repository == 'emil999/jupiter-news' && github.ref == 'refs/heads/release/instagram-reel-2026-12-17-corrected'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check release and select one new marker
+        id: release
+        run: python3 scripts/reissue_reel_20261217.py
+      - name: Verify delivery inputs and Instagram account
+        if: steps.release.outputs.mode == 'verify'
+        env: &instagram
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+        run: python3 scripts/reissue_reel_20261217.py verify
+      - name: Publish corrected Reel and confirm permalink
+        if: steps.release.outputs.mode == 'reel'
+        env: *instagram
+        run: python3 scripts/reissue_reel_20261217.py reel
