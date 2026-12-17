@@ -248,11 +248,14 @@
  },
  "2026-12-17-15-pokupayut-vmeste": {
   "publish_at": "2026-12-17 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18090120197709849"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000040904903919",
   "fingerprint": "bc5e245404306386d5272b3db65a08e5d42115e19d47ec697e273fb9511c7e9e",
-  "updated_at": "2026-12-17T15:02:37.195289+03:00"
+  "updated_at": "2026-12-17T15:02:41.606215+03:00",
+  "published_at": "2026-12-17T15:02:41.606215+03:00"
  }
 }
