@@ -1,0 +1,62 @@
+{
+  "kitay-ozon-arenda-pallet": {
+    "publish_on": "2026-12-18",
+    "script_sha256": "4ff14a9454df356c8e924a018f818f6ddcf3cbd95d178719da81c1d100c04cf9",
+    "sha256": "4bb55e7c94e3a439d72a035f19b14dd5452abf367fe9cb701743edce5be100bc",
+    "reviewed_lines": 6
+  },
+  "wb-dbs-sumka-upakovka": {
+    "publish_on": "2026-12-19",
+    "script_sha256": "c316247176112c43a455dfd8fbd85577e608a6b5338f5e3974ca3857b7d53201",
+    "sha256": "2bdae7976506ef1b6207192e44dd123c67b78746acc0775d72fc338c0b1bd02d",
+    "reviewed_lines": 6
+  },
+  "kitay-logo-tirazh": {
+    "publish_on": "2026-12-20",
+    "script_sha256": "441cbde997e710b0c4b7b3fc26f38962dd58e0d72d3730c73ade1eb97e6a8488",
+    "sha256": "af94a16502a7588e0586dff16ff1c804d60b78f51ed9bb82274be8bd4f25a843",
+    "reviewed_lines": 6
+  },
+  "ozon-region-komplekt": {
+    "publish_on": "2026-12-21",
+    "script_sha256": "8dc03c82c8525c90625e31a42785719042bc7ff1f3253394c5252c2d7f999bfa",
+    "sha256": "b3e184a545e1bd44bc8b53d99de01e3ff1b28a57a2d260851275ce1b6a64b4f5",
+    "reviewed_lines": 6
+  },
+  "kitay-bloknot-zapas": {
+    "publish_on": "2026-12-22",
+    "script_sha256": "69a4f4540191b43e875f2c8afed529f447900a7fcb33bf69312273e0291de1b4",
+    "sha256": "a61516f7f7802486111893e9959138cafbfa8ea8591cfbf1ac9c81c00bcaec44",
+    "reviewed_lines": 6
+  },
+  "kartochka-chehol-vozvraty": {
+    "publish_on": "2026-12-23",
+    "script_sha256": "e4aaeaa180919a3985a0957dd5dcd11826068011649b77e9db1a6c361a681acd",
+    "sha256": "5d27ddd5199d0129e66df221063b0693e3b73ef62963e29bded7498c8d893111",
+    "reviewed_lines": 6
+  },
+  "aktsiya-tsena-rost-vykupov": {
+    "publish_on": "2026-12-24",
+    "script_sha256": "656d19f6e18d37bdb02ce4234952f2a0f368497a1b604dbe910197acb34314fc",
+    "sha256": "f753801ab33c6a8f43a5d2d5afe298a3e6d13e49fd073f069e698bde4c04c9e9",
+    "reviewed_lines": 6
+  },
+  "kitay-korobka-kubatura": {
+    "publish_on": "2026-12-25",
+    "script_sha256": "bc1f0427fad2a342115ee1a55f7d1d5009defbbf8c90afaf585d86328aef635b",
+    "sha256": "f7edc11cef62ac7f41b8ef1469779836d7c042f33decb5264aa12962b6b366c9",
+    "reviewed_lines": 6
+  },
+  "sumka-noutbuk-proem": {
+    "publish_on": "2026-12-26",
+    "script_sha256": "a409aa02ef8dc9423ba37f79189b59a1e0b9cc58f9c0057827933efdeaa131ed",
+    "sha256": "f999f00427cb37b51c9b088b08a82507f3f36063e3867822daa97de84212d4c5",
+    "reviewed_lines": 6
+  },
+  "wb-ostatki-dvoinaya-zakupka": {
+    "publish_on": "2026-12-27",
+    "script_sha256": "35895697b702fa275b6b3131aee63e982e2bae2e1091913dbca10ddb44553f52",
+    "sha256": "f0026d1a2862d659a0fbcfd4c9de3c8613c5333f312e9c1c58bab719d20da368",
+    "reviewed_lines": 6
+  }
+}

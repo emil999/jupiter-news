@@ -1,7 +1,8 @@
 """Публикация Reels по рубрикам в 12:00 МСК. Повторный запуск продолжает один слот."""
 import json
 import os
-import shutil
+import hashlib
+import re
 import subprocess
 import sys
 import time
@@ -114,11 +115,18 @@ def graph(method, node, token, **params):
 def check_upload(path):
     info = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries",
-        "stream=codec_type,codec_name,channels,sample_rate,bit_rate", "-of", "json", str(path),
+        "stream=codec_type,codec_name,channels,sample_rate,bit_rate,width,height,duration,nb_frames,r_frame_rate,pix_fmt", "-of", "json", str(path),
     ])
     streams = json.loads(info)["streams"]
     audio = next((s for s in streams if s["codec_type"] == "audio"), {})
-    if (len(streams) != 2 or not any(s["codec_name"] == "h264" for s in streams)
+    video = next((s for s in streams if s["codec_type"] == "video"), {})
+    # ffprobe may call 8-bit 4:2:0 yuvj420p for full-range sources.
+    if ((video.get("width"), video.get("height")) != (1080, 1920)
+            or video.get("pix_fmt") not in {"yuv420p", "yuvj420p"}
+            or video.get("r_frame_rate") != "30/1" or video.get("nb_frames") != "900"
+            or not 29.9 <= float(audio.get("duration", 0)) <= 30.15):
+        raise ValueError("Нужен вертикальный ролик 1080×1920, 900 кадров и 30 секунд звука")
+    if (len(streams) != 2 or video.get("codec_name") != "h264"
             or audio.get("codec_name") != "aac" or audio.get("channels") != 2
             or audio.get("sample_rate") != "44100" or not 96000 <= int(audio.get("bit_rate", 0)) <= 144000):
         raise ValueError("Для Instagram нужен H.264 + stereo AAC 128k/44.1 kHz, два потока")
@@ -139,34 +147,64 @@ def check_upload(path):
     raise ValueError("Для Instagram нужен MP4 с moov перед mdat (faststart)")
 
 
-def render_video(script):
-    name = script["id"] + ".mp4"
-    out = Path("/tmp") / name
-    subprocess.run([sys.executable, "reels/render.py", script["id"], str(out), "--instagram"], check=True)
-    check_upload(out)
-    directory = Path("ig/reels")
-    directory.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(out), directory / name)
-    for old in directory.glob("*.mp4"):
-        if old.name != name:
-            old.unlink()
-    commit_and_push("Reels: видео " + script["id"], directory)
+APPROVED = Path("reels/approved.json")
+VIDEO_DIR = Path("ig/approved")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def script_digest(script):
+    return digest(json.dumps(script, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def video_file(script):
+    if not re.fullmatch(r"[a-z0-9-]+", script["id"]):
+        raise ValueError("Недопустимый ID ролика")
+    path = VIDEO_DIR / (script["id"] + ".mp4")
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 100*1024*1024:
+        raise ValueError(f"{path}: нет подготовленного файла или неверный размер")
+    return path
+
+
+def approved_file(script):
+    path = video_file(script)
+    row = read_json(APPROVED, {}).get(script["id"], {})
+    if (row.get("script_sha256") != script_digest(script)
+            or row.get("publish_on") != script["publish_on"]
+            or row.get("reviewed_lines") != len(script["voiceover"]) or len(script["voiceover"]) != 6
+            or row.get("sha256") != digest(path.read_bytes())):
+        raise ValueError(f"{path}: файл или сценарий не прошёл проверку, публикация остановлена")
+    check_upload(path)
+    return path, row["sha256"]
+
+
+def approved_url(script):
+    """Serve the exact checked-in bytes, including audio and visible captions."""
+    path, checksum = approved_file(script)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    url = f"https://raw.githubusercontent.com/{repo}/{sha}/ig/reels/{name}"
-    for _ in range(12):
-        if http("HEAD", url, timeout=30)[0] == 200:
-            return url
-        time.sleep(5)
-    raise RuntimeError("Видео не появилось по ссылке GitHub")
+    url = f"https://raw.githubusercontent.com/{repo}/{sha}/{path.as_posix()}"
+    for attempt in range(4):
+        code, data = http("GET", url, raw=True, timeout=40)
+        if code == 200:
+            if digest(data) != checksum:
+                raise RuntimeError("По ссылке GitHub другой MP4. Отправка остановлена")
+            print(f"Проверен MP4 {script['id']}, SHA-256 {checksum}")
+            return url, checksum
+        if attempt < 3:
+            time.sleep(5)
+    raise RuntimeError(f"GitHub не вернул проверенный MP4, HTTP {code}")
 
 
 def prepare(script, slot, ig_user, token):
     caption = caption_for(script)
+    url, checksum = approved_url(script)
     container = graph("POST", ig_user + "/media", token, media_type="REELS",
-                      video_url=render_video(script), caption=caption,
+                      video_url=url, caption=caption,
                       share_to_feed="true", thumb_offset="2800")
-    pending = {"id": script["id"], "container": container["id"], "caption": caption,
+    pending = {"id": script["id"], "video_sha256": checksum, "container": container["id"], "caption": caption,
                "series": script.get("series", series_for(slot)), "slot": slot.isoformat(),
                "publish_on": script.get("publish_on", slot.isoformat()),
                "created_at": datetime.now(timezone.utc).isoformat()}
@@ -269,6 +307,8 @@ def main():
         posted.append(scenario_id)
     history[scenario_id] = {"media_id": media["id"], "published_at": media["timestamp"],
                             "series": pending["series"], "publish_on": pending["publish_on"]}
+    if pending.get("video_sha256"):
+        history[scenario_id]["video_sha256"] = pending["video_sha256"]
     if media.get("permalink"):
         history[scenario_id]["permalink"] = media["permalink"]
     write_json(POSTED, posted)

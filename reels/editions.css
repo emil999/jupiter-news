@@ -1,0 +1,45 @@
+/* Блок субтитров целиком над подписью и нижними кнопками Instagram. */
+.headline{top:77px;font-size:86px}
+.stage{top:286px;scale:.87;transform-origin:top center}
+.take{top:865px;width:100%;font-size:46px}
+.subtitle{position:absolute;top:1000px;left:0;width:100%;background:#050506;color:#fff;
+  padding:15px 20px;font:700 46px/1.14 Onest;letter-spacing:-.02em;
+  border-radius:20px;text-align:center;text-wrap:balance}
+.ruler{top:1216px}
+.entry,.sum,.metric>div{gap:18px}
+.entry b,.sum b,.metric b{white-space:nowrap}
+.calculation .receipt{border-radius:8px;outline:3px dashed #c1b096;outline-offset:-16px}
+.calculation .rail{border-radius:3px}
+.china{background:#f8f2e5;color:#103d32}
+.china #glow,.card #glow{display:none}
+.china #prog{background:#d9d7c6}
+.china #prog i{background:#127056}
+.china .study{--apricot:#aa4014;--mint:#ffe297}
+.china .signature,.china .view-close .take,.china .view-close .headline b{color:#a63a10}
+.china .signature strong,.china .ruler{color:#103d32;border-color:#aec1ae}
+.china .signature span{border:3px solid currentColor;padding:6px 12px;border-radius:4px}
+.china :is(.answer,.studio,.tile,.receipt,.chart){border-radius:7px;box-shadow:10px 11px #d4c7a6}
+.china :is(.studio,.tile,.receipt,.chart){background:#fffdfa;border:3px solid #134637}
+.china .tile+.tile{background:#dfefda}
+.china .ticket,.china .answer,.china .subtitle{background:#103d32}
+.china .ticket b{color:#ffdc91}
+.china .view-close .answer{color:white;outline:3px dashed #7baa97;outline-offset:-19px}
+.china .view-close .answer b{color:#ffdc91}
+.china .metric+.metric i{background:#107157}
+.card{background:linear-gradient(150deg,#1b2253,#0d1127 63%)}
+.card #prog i{background:#b4bdff}
+.card .study{--apricot:#b4bdff;--mint:#7bf1e1}
+.card .signature,.card .ruler,.card .view-close .take{color:#b4bdff}
+.card .headline{padding-left:30px;border-left:10px solid #7bf1e1}
+.card :is(.studio,.tile,.receipt,.chart){background:#f3f5ff;border:5px solid #b4bdff}
+.card .tile+.tile{background:#d1fff7;border-color:#7bf1e1}
+.card .ticket{background:#252464;transform:none;border-radius:12px}
+.card .ticket b{color:#7bf1e1}
+.card .sum b{color:#39389f}
+.card .answer{background:#262954}
+.card .view-close .answer{background:#7bf1e1}
+.card .metric+.metric i{background:#7065ee}
+.card .subtitle{background:#f4f4ff;color:#18183e}
+
+.answer b{padding-inline:26px}
+.answer div,.tile strong,.sum b,.entry b{padding-inline:6px}
