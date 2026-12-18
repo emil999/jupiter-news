@@ -322,5 +322,14 @@
   "fingerprint": "cf13ab0b81c29a2b1b4a49694cab7215765982bfedcc2592365a8f7ea64cab67",
   "updated_at": "2026-12-18T15:02:46.860962+03:00",
   "published_at": "2026-12-18T15:02:46.860962+03:00"
+ },
+ "2026-12-18-18-itogi-po-cifram": {
+  "publish_at": "2026-12-18 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000262400903919",
+  "fingerprint": "25b7addd0cf4b39ebbb32ea861abffa695677466547ac956db10d038f1f6c440",
+  "updated_at": "2026-12-18T18:02:40.559902+03:00"
  }
 }
