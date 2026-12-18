@@ -337,11 +337,14 @@
  },
  "2026-12-18-21-mif-infografika": {
   "publish_at": "2026-12-18 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18151863226567425"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000292838903919",
   "fingerprint": "fbfd8dcf6389bba5b69ce8389be75e1700445e564e5f3f2da09dd032d721fc96",
-  "updated_at": "2026-12-18T21:02:53.992276+03:00"
+  "updated_at": "2026-12-18T21:02:59.249931+03:00",
+  "published_at": "2026-12-18T21:02:59.249931+03:00"
  }
 }
