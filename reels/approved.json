@@ -58,5 +58,47 @@
     "script_sha256": "35895697b702fa275b6b3131aee63e982e2bae2e1091913dbca10ddb44553f52",
     "sha256": "f0026d1a2862d659a0fbcfd4c9de3c8613c5333f312e9c1c58bab719d20da368",
     "reviewed_lines": 6
+  },
+  "hudi-klik-po-vykupam": {
+    "publish_on": "2026-12-28",
+    "script_sha256": "a5edfe17a09431dc66aaea7c7f66f40e6be8f0bd157b1c1b7b5a086c08a3bb5a",
+    "sha256": "bf89ed221d4baaac8abcb1c8cd11bcfd3eb04a31056c5df1025c4d062fd8ad0d",
+    "reviewed_lines": 6
+  },
+  "kitay-shopery-dve-fabriki": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "0e140a168dc3b18f0cb1402a142bd374c37eb8ec867bb664767a8733857c03d4",
+    "sha256": "c4d0a149acd94fb227f19859d21504aa18d3a3d9a55e85cdce190344cb9280f3",
+    "reviewed_lines": 6
+  },
+  "para-kruzhek-snimok-nabora": {
+    "publish_on": "2026-12-30",
+    "script_sha256": "782e4614fe8e9da518b8e00d4146943d371e027bf885f31ce8528cbf612810af",
+    "sha256": "a40634548683c5523e1ef99e2188c10d245aa4b790a365da99721d92d7a4f69c",
+    "reviewed_lines": 6
+  },
+  "ozon-vyplata-yanvar-rezerv": {
+    "publish_on": "2026-12-31",
+    "script_sha256": "7e599f8d60fd02091bc974a1cda896861bfb0b08919aad23baed492ea9ad5921",
+    "sha256": "afae9a2226682a33466ed4191bf91b5536dfd7a0e6f3e2b44e371102fdf89ec3",
+    "reviewed_lines": 6
+  },
+  "kitay-chehly-zachet-obraztsa": {
+    "publish_on": "2027-01-01",
+    "script_sha256": "0d7681d01a9ef49e3d0ef58fc04a21e628b11880f6851d257df7364ad84b949a",
+    "sha256": "390301569c7c42e8b59152439eb9272d8956111608e62d3d675cefb5ce6cd7ba",
+    "reviewed_lines": 6
+  },
+  "bloknot-vopros-o-vysote": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "6daf3945ce40af69e42b10e71839ea39901373924df088e92104f6dc13494bf5",
+    "sha256": "6abd94cc2bab5d8e1ece81f86d8887174f0cd7ba2986040e01e9352672f717da",
+    "reviewed_lines": 6
+  },
+  "divan-krovat-zapros-bez-vykupov": {
+    "publish_on": "2027-01-03",
+    "script_sha256": "5f0c40868cdcc9fa9466d9f977874f742ac833bc65ded46f082703a136e3e102",
+    "sha256": "6ebc82e2e111d3299a7ef926bab2ae67b89d56dc52156ddb0d75955179413fd1",
+    "reviewed_lines": 6
   }
 }
