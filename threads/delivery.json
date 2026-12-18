@@ -297,5 +297,14 @@
   "fingerprint": "10c5e9aa839b3c30f3a8a0c4856fec475bc9c27815afd7f255afce8508ba3076",
   "updated_at": "2026-12-18T09:02:53.445021+03:00",
   "published_at": "2026-12-18T09:02:53.445021+03:00"
+ },
+ "2026-12-18-12-kitay-kargo-ili-belaya": {
+  "publish_at": "2026-12-18 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000200690903919",
+  "fingerprint": "2c2ce1845cbebfa4df50e260734912999769735c33dc978de43ab5a3b063d43c",
+  "updated_at": "2026-12-18T12:02:41.826943+03:00"
  }
 }
