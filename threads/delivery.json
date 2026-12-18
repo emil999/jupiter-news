@@ -310,5 +310,14 @@
   "fingerprint": "2c2ce1845cbebfa4df50e260734912999769735c33dc978de43ab5a3b063d43c",
   "updated_at": "2026-12-18T12:03:30.600046+03:00",
   "published_at": "2026-12-18T12:02:46.337003+03:00"
+ },
+ "2026-12-18-15-sklad-prazdniki": {
+  "publish_at": "2026-12-18 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000226910903919",
+  "fingerprint": "cf13ab0b81c29a2b1b4a49694cab7215765982bfedcc2592365a8f7ea64cab67",
+  "updated_at": "2026-12-18T15:02:41.915623+03:00"
  }
 }
