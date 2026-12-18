@@ -285,5 +285,14 @@
   "fingerprint": "761c8af3ce0c0ad9853c43c09bdcf3f10727cf75caceff4098a56e636245577a",
   "updated_at": "2026-12-17T21:03:26.150100+03:00",
   "published_at": "2026-12-17T21:02:42.479618+03:00"
+ },
+ "2026-12-18-09-cifry-i-prichiny": {
+  "publish_at": "2026-12-18 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000179258903919",
+  "fingerprint": "10c5e9aa839b3c30f3a8a0c4856fec475bc9c27815afd7f255afce8508ba3076",
+  "updated_at": "2026-12-18T09:02:48.186908+03:00"
  }
 }
