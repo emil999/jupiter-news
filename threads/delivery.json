@@ -303,11 +303,11 @@
   "media_ids": [
    "17904204270398479"
   ],
-  "status": "replies_due",
-  "part": 0,
-  "container_id": "18000200690903919",
+  "status": "pending",
+  "part": 1,
+  "container_id": "18000200930903919",
   "fingerprint": "2c2ce1845cbebfa4df50e260734912999769735c33dc978de43ab5a3b063d43c",
-  "updated_at": "2026-12-18T12:02:46.337003+03:00",
+  "updated_at": "2026-12-18T12:03:25.605737+03:00",
   "published_at": "2026-12-18T12:02:46.337003+03:00"
  }
 }
