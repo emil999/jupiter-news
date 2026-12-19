@@ -373,11 +373,14 @@
  },
  "2026-12-19-15-dva-nabora": {
   "publish_at": "2026-12-19 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18112922644960381"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000453962903919",
   "fingerprint": "9be693e05ed57e4b45b4899efeb30a74c5064b4a20a48cb782f15abe67d7f84e",
-  "updated_at": "2026-12-19T15:02:51.375232+03:00"
+  "updated_at": "2026-12-19T15:02:56.139011+03:00",
+  "published_at": "2026-12-19T15:02:56.139011+03:00"
  }
 }
