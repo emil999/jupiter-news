@@ -385,11 +385,14 @@
  },
  "2026-12-19-18-vopros-pered-pokupkoy": {
   "publish_at": "2026-12-19 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18131435335897176"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000487955903919",
   "fingerprint": "41beef9994690630408172162bfaf9186b542a07e8521173ae7a2dca7f89897e",
-  "updated_at": "2026-12-19T18:02:51.579152+03:00"
+  "updated_at": "2026-12-19T18:02:56.828772+03:00",
+  "published_at": "2026-12-19T18:02:56.828772+03:00"
  }
 }
