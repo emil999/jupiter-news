@@ -9,6 +9,7 @@ import urllib.request
 import urllib.parse
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from instagram_publish import graph_base
@@ -55,18 +56,25 @@ def graph_issue(error):
     if not isinstance(error, urllib.error.HTTPError):
         return "transport_or_response_error"
     try:
-        code = json.load(error).get("error", {}).get("code")
-    except (ValueError, AttributeError):
-        code = None
+        detail = json.load(error).get("error", {})
+        code = detail.get("code")
+        subcode = detail.get("error_subcode")
+    except (OSError, ValueError, AttributeError):
+        code = subcode = None
+    # Never include the response body, request URL or a free-form error in the public log.
+    code = code if type(code) is int else None
     if error.code == 401 or code == 190:
         kind = "invalid_access_token"
     elif error.code == 403 or code in (10, 200):
         kind = "permission_denied"
     elif error.code == 429 or code in (4, 17, 32, 613):
         kind = "rate_limited"
+    elif error.code == 400 and code == 100:
+        kind = "object_inaccessible" if subcode == 33 else "invalid_request"
     else:
         kind = "request_rejected"
-    return f"{kind} (HTTP {error.code}, Meta {code})"
+    extra = f", subcode {subcode}" if type(subcode) is int else ""
+    return f"{kind} (HTTP {error.code}, Meta {code}{extra})"
 
 
 def observe(media_id, token):
@@ -78,7 +86,7 @@ def observe(media_id, token):
             reason = graph_issue(error)
             print(f"::warning::Instagram Insights {name}: {reason}")
             issues.append(reason)
-            if reason.startswith(("invalid_access_token", "permission_denied", "rate_limited")):
+            if reason.startswith(("invalid_access_token", "permission_denied", "rate_limited", "object_inaccessible")):
                 break
             continue
         if value is not None:
@@ -89,32 +97,80 @@ def observe(media_id, token):
     return values, sorted(set(issues))
 
 
-def preflight():
-    user, token = os.environ.get("IG_USER_ID", ""), os.environ.get("IG_ACCESS_TOKEN", "")
+def due(pub, now):
+    return timedelta(days=7) <= now - timestamp(pub["published_at"]) < timedelta(days=8)
+
+
+def account_reels(user, token, cutoff):
+    """Fetch the account timeline through the oldest due Reel. Never follow a returned URL."""
+    params = {"fields": "id,media_product_type,permalink,timestamp", "limit": 100}
+    reels = {}
+    for _ in range(5):
+        page = graph_get(f"{user}/media", params, token)
+        rows = page["data"]
+        for row in rows:
+            if row["media_product_type"] == "REELS":
+                reels[row["id"]] = row
+        paging = page.get("paging", {})
+        if not paging.get("next") or (rows and max(timestamp(r["timestamp"]) for r in rows) < cutoff):
+            return reels
+        params["after"] = paging["cursors"]["after"]
+        if not params["after"]:
+            break
+    raise ValueError("Incomplete media timeline")
+
+
+def verify_access(pubs, token, now):
+    """A working control rules out account-wide failures before isolating a single object."""
+    user = os.environ.get("IG_USER_ID", "").strip()
     if not user or not token:
         print("::error::Missing IG_USER_ID or IG_ACCESS_TOKEN.")
-        return 1
-    params = {"fields": "id,media_product_type", "limit": 100}
+        return None
     try:
-        for _ in range(5):
-            page = graph_get(f"{user}/media", params, token)
-            reel = next((p for p in page["data"] if p.get("media_product_type") == "REELS"), None)
-            if reel:
-                values, _ = observe(reel["id"], token)
-                if len(values) != len(METRICS):
-                    print("::error::Insights preflight incomplete. Check the warnings above.")
-                    return 1
-                print("Instagram Reel Insights: read access and all four requested metrics confirmed.")
-                return 0
-            paging = page.get("paging", {})
-            if not paging.get("next") or not paging.get("cursors", {}).get("after"):
-                break
-            params["after"] = paging["cursors"]["after"]
-    except (OSError, ValueError, KeyError) as error:
+        reels = account_reels(user, token, now - timedelta(days=8))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         print(f"::error::Listing Instagram media failed: {graph_issue(error)}")
-        return 1
-    print("::error::No Reel found among the last 500 Instagram media; could not verify Insights access.")
-    return 1
+        return None
+    known = {p["media_id"] for p in pubs.values()}
+    control = next((key for key in reels if key in known or not known), None)
+    if not control:
+        print("::error::No matching Reel in the Instagram account. Check IG_USER_ID and media access.")
+        return None
+    values, _ = observe(control, token)
+    if len(values) != len(METRICS):
+        print("::error::Insights control failed. Check the warnings above.")
+        return None
+    print("Instagram Reel Insights: control confirmed access to all four metrics.")
+    return reels
+
+
+def read_observation(slug, pub, token, controls):
+    """Keep an inaccessible release separate from failed authentication or metric requests."""
+    ident = pub["media_id"]
+    print(f"Checking {slug} (slot {pub['publish_on']}, published {pub['published_at']}).")
+    values, reasons = observe(ident, token)
+    if values or not reasons or not all(r.startswith(("object_inaccessible ", "invalid_request ")) for r in reasons):
+        return values, reasons
+    # Meta 100 alone is ambiguous. Verify the object separately from its insights.
+    try:
+        graph_get(ident, {"fields": "id"}, token)
+    except (OSError, ValueError) as error:
+        issue = graph_issue(error)
+        print(f"::warning::{slug}: direct media lookup failed: {issue}")
+        if not issue.startswith(("object_inaccessible ", "invalid_request ")):
+            return {}, [issue]
+    else:
+        print(f"::error::{slug}: media is readable, but Instagram rejected its Insights requests.")
+        return {}, reasons
+    reels = controls()
+    if reels is None or ident in reels:
+        return {}, reasons
+    if pub.get("permalink") and any(row.get("permalink") == pub["permalink"] for row in reels.values()):
+        print(f"::error::{slug}: permalink belongs to a different media ID. Check the publication record.")
+        return {}, ["media_id_mismatch"]
+    print(f"::warning::{slug}: media unavailable by ID and absent from the account feed. "
+          "Excluded from coverage, not counted as zero. Will check again within the observation window.")
+    return {}, ["media_unavailable"]
 
 
 def kpis(values):
@@ -228,13 +284,32 @@ def weekly_review(now, publications, snapshots, issues):
 
 def run(now):
     event = os.environ.get("GITHUB_EVENT_NAME", "")
-    if event == "push" or (event == "workflow_dispatch" and (now.date() < START + timedelta(days=7) or os.environ.get("CHECK_ONLY") == "true")):
-        return preflight()
-    if now.date() < START + timedelta(days=7):
-        return 0
+    check_only = event == "push" or (event == "workflow_dispatch" and (
+        now.date() < START + timedelta(days=7) or os.environ.get("CHECK_ONLY") == "true"))
     all_pubs = json.loads(PUBLICATIONS.read_text()) if PUBLICATIONS.exists() else {}
     pubs = {slug: pub for slug, pub in all_pubs.items() if pub.get("series") in SERIES
             and START.isoformat() <= pub.get("publish_on", "") <= now.date().isoformat()}
+    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+
+    @lru_cache(maxsize=1)
+    def controls():
+        return verify_access(pubs, token, now)
+
+    if check_only:
+        if controls() is None:
+            return 1
+        # A check of only the latest video can miss faults on seven-day-old releases.
+        failed = False
+        for slug, pub in pubs.items():
+            if due(pub, now):
+                values, reasons = read_observation(slug, pub, token, controls)
+                if len(values) == len(METRICS):
+                    print(f"{slug}: all four metrics available (read-only).")
+                elif reasons != ["media_unavailable"]:
+                    failed = True
+        return int(failed)
+    if now.date() < START + timedelta(days=7):
+        return 0
     state = json.loads(os.environ.get("REELS_PILOT_INSIGHTS") or '{"snapshots":{}, "issues":{}}')
     snapshots, issues = state["snapshots"], state["issues"]
     original = json.dumps(state, sort_keys=True)
@@ -243,12 +318,11 @@ def run(now):
         for slug in list(store):
             if slug not in pubs or now - timestamp(pubs[slug]["published_at"]) > timedelta(days=65):
                 del store[slug]
-    token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
     needs_retry = False
     for slug, pub in pubs.items():
-        age = now - timestamp(pub["published_at"])
-        if not timedelta(days=7) <= age < timedelta(days=8):
+        if not due(pub, now):
             continue
+        age = now - timestamp(pub["published_at"])
         previous = snapshots.get(slug, {})
         if previous.get("media_id") != pub["media_id"]:
             previous = {}
@@ -260,12 +334,12 @@ def run(now):
             needs_retry = True
             issues[slug] = ["missing_access_token"]
             continue
-        values, reasons = observe(pub["media_id"], token)
+        values, reasons = read_observation(slug, pub, token, controls)
         if reasons:
             issues[slug] = reasons
         else:
             issues.pop(slug, None)
-        if len(values) != len(METRICS):
+        if len(values) != len(METRICS) and reasons != ["media_unavailable"]:
             needs_retry = True
         # All values in a snapshot must be from the same observation; never mix denominators across retries.
         if values and (len(kpis(values)), len(values)) > (len(kpis(prior_values)), len(prior_values)):
