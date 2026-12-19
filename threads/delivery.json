@@ -397,11 +397,14 @@
  },
  "2026-12-19-21-etalon-partii": {
   "publish_at": "2026-12-19 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18119407811186363"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18000527645903919",
   "fingerprint": "a4d636ebd51dd14c87889e9ddc3dac627ae22c8f84024d35b54d5af9ef3d2d21",
-  "updated_at": "2026-12-19T21:02:47.737484+03:00"
+  "updated_at": "2026-12-19T21:02:53.888422+03:00",
+  "published_at": "2026-12-19T21:02:53.888422+03:00"
  }
 }
