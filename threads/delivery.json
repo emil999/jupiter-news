@@ -349,11 +349,14 @@
  },
  "2026-12-19-09-chehol-vyrez": {
   "publish_at": "2026-12-19 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18059892176815794"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000396944903919",
   "fingerprint": "152e1f12bd7156d088b1643fc8e304fc7e7aeb11773d7c39d4c8ebe10c64e21d",
-  "updated_at": "2026-12-19T09:02:44.490266+03:00"
+  "updated_at": "2026-12-19T09:02:49.511983+03:00",
+  "published_at": "2026-12-19T09:02:49.511983+03:00"
  }
 }
