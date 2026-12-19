@@ -43,3 +43,16 @@
 
 .answer b{padding-inline:26px}
 .answer div,.tile strong,.sum b,.entry b{padding-inline:6px}
+/* Three concrete checks on a single screen, with a staged reveal. */
+.tasks{display:grid;align-content:center;gap:22px}
+.task{display:flex;align-items:center;gap:30px;background:#fff9ed;color:#141418;
+ border-radius:28px;padding:24px 32px;min-height:162px;font:700 49px/1.1 Onest}
+.task b{display:grid;place-items:center;flex:0 0 84px;height:84px;border-radius:50%;
+ color:#18121a;background:var(--mint);font-size:48px}
+.task span{min-width:0;text-wrap:balance}
+.china .task{background:#fffdfa;border:3px solid #134637;border-radius:9px;color:#103d32}
+.card .task{background:#f3f5ff;color:#18183e}
+.view-result .answer b,.view-close .answer b{transform-origin:50% 70%}
+.view-result .answer b:after{content:"";display:block;height:7px;border-radius:4px;
+ background:currentColor;opacity:.65;transform:scaleX(var(--underline,0));transform-origin:left}
+.study .task,.study .sum,.study .metric{font-variant-numeric:tabular-nums}

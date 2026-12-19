@@ -7,12 +7,13 @@ window.checkFrames = async () => {
   const issues=[];
   for(const [index,card] of studies.entries()){
     const start=+card.dataset.start, end=+card.dataset.end;
-    render(start+2);
+    const settled=Math.min(start+2,end-.16);
+    render(settled);
     const subtitle=card.querySelector('.subtitle');
     let px=parseFloat(getComputedStyle(subtitle).fontSize);
     while(px>38 && subtitle.scrollHeight>193) subtitle.style.fontSize=(--px)+'px';
     const problem=msg=>issues.push((index+1)+' '+msg);
-    for(const t of [start,start+.32,start+2,end-.16]){
+    for(const t of [start,start+.32,settled,end-.16]){
       render(t);
       let bottom=0;
       for(const cls of ['signature','headline','stage','take','subtitle','ruler']){
@@ -22,7 +23,7 @@ window.checkFrames = async () => {
            cls!=='stage' && block.scrollWidth>block.clientWidth+2 || box.top<bottom-1) problem(cls+' outside safe area or overlap');
         bottom=box.bottom;
       }
-      for(const el of card.querySelectorAll('.ticket,.tile strong,.tile span,.entry,.sum,.metric,.chart strong,.answer>*')){
+      for(const el of card.querySelectorAll('.ticket,.tile strong,.tile span,.entry,.sum,.metric,.chart strong,.answer>*,.task,.task span')){
         const box=el.getBoundingClientRect(), parent=el.parentNode.getBoundingClientRect();
         if(box.left<parent.left-1 || box.right>parent.right+1 || box.top<parent.top-1 ||
            box.bottom+Math.max(0,el.scrollHeight-el.clientHeight)>parent.bottom+1 || el.scrollWidth>el.clientWidth+2)

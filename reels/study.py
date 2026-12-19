@@ -1,8 +1,7 @@
 """Исходные схемы товаров и расчётов для вертикальных разборов Jupiter."""
 from html import escape
 
-# Границы 6 планов в секундах. С 29,1 c начинается общий логотип.
-CUTS = (0, 4.2, 9.2, 14.5, 20, 25, 29.1)
+from timing import LEGACY_CUTS as CUTS
 
 
 def esc(value):
@@ -11,7 +10,7 @@ def esc(value):
 
 def product(kind, key, marked=False):
     """Иллюстрации для учебных макетов. У каждой копии собственные градиенты."""
-    if kind in ("thermos", "thermos-logo"):
+    if kind in ("thermos", "thermos-logo", "thermos-plain"):
         shape = """
 <defs>
  <linearGradient id="body@"><stop stop-color="#134a4e"/><stop offset=".23" stop-color="#38948d"/><stop offset=".33" stop-color="#58b0a5"/><stop offset=".53" stop-color="#368b87"/><stop offset=".9" stop-color="#103f46"/><stop offset="1" stop-color="#21696a"/></linearGradient>
@@ -24,12 +23,17 @@ def product(kind, key, marked=False):
 <path d="M163 48 H335 M164 86 H335" stroke="#698080" stroke-width="3" opacity=".55"/>
 <path d="M175 57 H322 M175 62 H322 M175 67 H322 M175 72 H322 M175 77 H322" stroke="#0a1e23" stroke-width="2"/>
 <path d="M219 63 V32 Q219 18 236 18 H269 Q286 18 286 32 V63" fill="none" stroke="#20393d" stroke-width="13"/>
-<path d="M230 192 L249 168 L268 192 M231 201 H267" fill="none" stroke="#d2eee5" stroke-width="6"/>
+
 """
         if kind == "thermos":
             shape += """<path d="M283 317 L303 305 L294 305 L329 273" fill="none" stroke="#073338" stroke-width="6" stroke-linecap="round"/>
 <path d="M281 315 L301 303 L292 303 L327 271" fill="none" stroke="#eee9d9" stroke-width="4" stroke-linecap="round"/>"""
         mark = """<g class="trace"><circle cx="305" cy="295" r="44"/><path d="M342 270 L388 227 H439"/></g>"""
+        if kind == "thermos-logo":
+            shape += """<g fill="none" stroke="#fff3c6" stroke-width="9" stroke-linejoin="round">
+                <path d="M182 287 L224 227 L249 262 L275 209 L321 287Z M194 309H306"/>
+                <circle cx="205" cy="205" r="13" fill="#fff3c6"/></g>"""
+            mark = '<g class="trace"><circle cx="250" cy="255" r="98"/><path d="M347 240 L391 199 H439"/></g>'
     elif kind == "hoodie":
         shape = """
 <defs>
@@ -135,7 +139,7 @@ def product(kind, key, marked=False):
             + shape.replace("@", key) + (mark if marked else "") + "</svg>")
 
 
-def study_html(s, index, t0, t1):
+def study_html(s, index, t0, t1, count=6):
     if s.get("step") != index + 1:
         raise ValueError("Нарушена нумерация кадров study")
     view = s["view"]
@@ -148,8 +152,14 @@ def study_html(s, index, t0, t1):
             <div class="ticket"><div>{txt('label')}</div><b>{txt('price')}</b></div></div>"""
     elif view == "pair":
         body = '<div class="comparison">' + "".join(
-            f"""<div class="tile"><span>{title}</span>{draw(i)}<strong>{txt(k)}</strong></div>"""
-            for i, (k, title) in enumerate((("before", "До"), ("after", "После")))) + "</div>"
+            f"""<div class="tile"><span>{esc(title)}</span>{draw(i)}<strong>{txt(k)}</strong></div>"""
+            for i, (k, title) in enumerate((("before", s.get("left", "До")), ("after", s.get("right", "После"))))) + "</div>"
+    elif view == "steps":
+        if len(s["items"]) != 3:
+            raise ValueError("Для памятки укажите три шага")
+        rows = "".join(f'<div class="task"><b>{i}</b><span>{esc(item)}</span></div>'
+                       for i, item in enumerate(s["items"], 1))
+        body = f'<div class="tasks">{rows}</div>'
     elif view == "bill":
         lines = "".join(f'<div class="entry"><span>{esc(k)}</span><b>{esc(v)}</b></div>' for k, v in s["rows"])
         body = f"""<div class="receipt">{lines}<div class="sum"><span>{txt('label')}</span>
@@ -170,10 +180,11 @@ def study_html(s, index, t0, t1):
                 <b>{txt('price')}</b>{note}</div>"""
     else:
         raise ValueError(f"Неподдерживаемый тип кадра {view}")
+    disclosure = "ГРАФИК ПЛОЩАДКИ" if s.get("official_schedule") is True else "УЧЕБНЫЙ ПРИМЕР"
     return f"""<section class="study view-{esc(view)}" data-start="{t0:.2f}" data-end="{t1:.2f}">
         <div class="signature"><strong><i></i>JUPITER</strong><span>{txt('tag')}</span></div>
         <div class="headline"><div>{txt('title')}</div><b>{txt('accent')}</b></div>
         <div class="stage">{body}</div>
         <div class="take">{txt('foot')}</div>
-        <div class="ruler"><span>УЧЕБНЫЙ ПРИМЕР · ОЗВУЧКА ИИ</span><span>0{index+1} / 06</span></div>
+        <div class="ruler"><span>{disclosure} · ОЗВУЧКА ИИ</span><span>{index+1:02d} / {count:02d}</span></div>
         </section>"""

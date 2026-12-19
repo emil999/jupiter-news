@@ -1,4 +1,4 @@
-"""Рендер 30-секундного вертикального видео (1080×1920) для Reels из reels/scripts.json.
+"""Рендер вертикального видео (1080×1920) для Reels из reels/scripts.json.
 
     python3 reels/render.py <id> <out.mp4> [--instagram]
 
@@ -10,23 +10,24 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from music import make_track
+from timing import FPS, timing
 from study import CUTS, study_html
 from voiceover import MIX_FILTER, OUTRO_DURATION, render_voiceover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
-FPS, TOTAL = 30, 30.0
+TOTAL = 30
 CHANNEL = "@jupiteragency"
 e = lambda s: html.escape(str(s))
 
 
-def layout(scenes):
+def layout(scenes, cuts=CUTS):
     """Раскладывает сцены по времени: CTA и концовка фиксированы, остальное делится между сценами."""
     if any(s["type"] == "study" for s in scenes):
-        if (len(scenes) != len(CUTS) - 1 or CUTS[-1] != TOTAL - OUTRO_DURATION
+        if (len(scenes) != len(cuts) - 1
                 or any(s["type"] != "study" for s in scenes)):
-            raise ValueError("Разбор состоит из шести сцен study")
-        return list(zip(scenes, CUTS, CUTS[1:])), CUTS[-1]
+            raise ValueError("Проверьте число сцен study")
+        return list(zip(scenes, cuts, cuts[1:])), cuts[-1]
     fixed = {"hook": 3.6, "bars": 5.6, "cta": 1.8}
     flex = [i for i, s in enumerate(scenes) if s["type"] in ("list", "visual")]
     if not flex:
@@ -102,9 +103,10 @@ def scene_html(s, t0, t1):
 
 
 def build_html(script):
-    timed, t_end = layout(script["scenes"])
+    total, cuts = timing(script) if script["scenes"][0]["type"] == "study" else (TOTAL, CUTS)
+    timed, t_end = layout(script["scenes"], cuts)
     logo = "data:image/png;base64," + base64.b64encode(open(os.path.join(ASSETS, "cover-logo.png"), "rb").read()).decode()
-    body = "".join(study_html(s, i, t0, t1) if s["type"] == "study" else scene_html(s, t0, t1)
+    body = "".join(study_html(s, i, t0, t1, len(timed)) if s["type"] == "study" else scene_html(s, t0, t1)
                    for i, (s, t0, t1) in enumerate(timed))
     body += f'''<div class="sc" style="align-items:flex-start"><div class="a" data-in="{t_end:.2f}" data-out="99">
 <img class="logo" src="{logo}" alt=""><div class="m" style="margin-top:24px;font-size:84px">Jupiter Agency</div></div></div>'''
@@ -117,7 +119,7 @@ def build_html(script):
     css += """.visual .m{font-size:66px}.visual .picture{margin:28px 0}
 .visual .picture img,.visual .picture video{display:block;width:100%;height:720px;object-fit:contain}
 .visual .sub{font-size:42px}"""
-    js = open(os.path.join(HERE, "anim.js"), encoding="utf-8").read().replace("TOTAL", str(TOTAL))
+    js = open(os.path.join(HERE, "anim.js"), encoding="utf-8").read().replace("TOTAL", str(total))
     js += """
     window.renderFrame = async function(t) {
       render(t);
@@ -136,7 +138,7 @@ def build_html(script):
     return f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head><body><div id="glow"></div><div id="prog"><i></i></div>{body}<script>{js}</script></body></html>'
 
 
-async def frames(page_html, d):
+async def frames(page_html, d, total=TOTAL):
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={"width": 1080, "height": 1920})
         await pg.set_content(page_html)
@@ -144,7 +146,7 @@ async def frames(page_html, d):
         await pg.wait_for_function("() => Array.from(document.querySelectorAll('video')).every(v => v.error || v.readyState >= 2)", timeout=30000)
         if await pg.evaluate("() => Array.from(document.querySelectorAll('video')).some(v => v.error || !Number.isFinite(v.duration) || v.duration <= 0)"):
             raise ValueError("Не удалось декодировать видеозапись для сцены visual")
-        for n in range(int(FPS * TOTAL)):
+        for n in range(int(FPS * total)):
             await pg.evaluate("t => renderFrame(t)", n / FPS)
             await pg.screenshot(path=os.path.join(d, f"{n:04d}.jpg"), type="jpeg", quality=90)
         await b.close()
@@ -152,19 +154,20 @@ async def frames(page_html, d):
 
 def render(script_id, out, instagram=False):
     script = next(s for s in json.load(open(os.path.join(HERE, "scripts.json"), encoding="utf-8")) if s["id"] == script_id)
+    total = timing(script)[0] if script["scenes"][0]["type"] == "study" else TOTAL
     destination = Path(out)
     with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory(dir=destination.parent) as stage:
-        voice, subtitles = render_voiceover(script, TOTAL, d)
-        asyncio.run(frames(build_html(script), d))
+        voice, subtitles = render_voiceover(script, total, d)
+        asyncio.run(frames(build_html(script), d, total))
         wav = os.path.join(d, "music.wav")
-        make_track(script_id, wav, TOTAL)
+        make_track(script_id, wav, total)
         subtitle_input = [] if instagram else ["-i", str(subtitles)]
         subtitle_output = [] if instagram else [
             "-map", "3:s:0", "-c:s", "mov_text", "-metadata:s:s:0", "language=rus", "-disposition:s:0", "0"
         ]
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(d, "%04d.jpg"),
                         "-i", wav, "-i", str(voice), *subtitle_input, "-filter_complex", MIX_FILTER,
-                        "-map", "0:v:0", "-map", "[a]", *subtitle_output, "-t", str(TOTAL),
+                        "-map", "0:v:0", "-map", "[a]", *subtitle_output, "-t", str(total),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "medium",
                         "-c:a", "aac", "-b:a", "128k" if instagram else "160k", "-ar", "44100", "-ac", "2",
                         "-metadata:s:a:0", "language=rus", *(["-use_editlist", "0"] if instagram else []),

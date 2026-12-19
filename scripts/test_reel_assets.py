@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,3 +50,52 @@ class AssetsTest(unittest.TestCase):
         self.video.unlink()
         with self.assertRaises(ValueError):
             reel.approved_file(self.script)
+
+    def study(self, duration=55, count=11):
+        cuts = [round(i * (duration - .9) / count, 2) for i in range(count+1)]
+        scenes = [dict(type="study", step=i+1,
+                       view="cover" if not i else "close" if i == count-1 else "result")
+                  for i in range(count)]
+        return dict(self.script, scenes=scenes, cuts=cuts, duration=duration,
+                    voiceover=[dict(at=t+.35, text="Проверка") for t in cuts[:-1]])
+
+    def test_duration_and_line_count_bound_to_approval(self):
+        for length, count in [(30, 9), (55, 11), (55, 12)]:
+            with self.subTest(length=length, count=count), patch.object(reel, "check_upload") as verify:
+                script = self.study(length, count)
+                row = dict(script_sha256=reel.script_digest(script), reviewed_lines=count, duration=length,
+                           publish_on=script["publish_on"], sha256=reel.digest(self.video.read_bytes()))
+                reel.write_json(reel.APPROVED, {"sample": row})
+                reel.approved_file(script)
+                verify.assert_called_once_with(self.video, length)
+                for bad in (dict(row, duration=85-length), dict(row, reviewed_lines=6)):
+                    reel.write_json(reel.APPROVED, {"sample": bad})
+                    with self.assertRaises(ValueError):
+                        reel.approved_file(script)
+
+    def test_reject_invalid_scene_counts_cuts_and_voice_alignment(self):
+        script = self.study()
+        for bad in [self.study(count=8), self.study(count=13), dict(script, duration=50),
+                    dict(script, cuts=[0, 1.99]+script["cuts"][2:]),
+                    dict(script, cuts=script["cuts"][:-1]+[55]),
+                    dict(script, voiceover=script["voiceover"][:-1])]:
+            with self.assertRaises(ValueError):
+                reel.timing(bad)
+        script["voiceover"][2]["at"] = script["cuts"][3]
+        with self.assertRaises(ValueError):
+            reel.timing(script)
+
+    def test_fail_closed_on_mismatched_sound_or_frame_count(self):
+        self.video.write_bytes(b"\0\0\0\x08moov")
+        audio = dict(codec_type="audio", codec_name="aac", channels=2, sample_rate="44100",
+                     bit_rate="128000", duration="55.02")
+        video = dict(codec_type="video", codec_name="h264", width=1080, height=1920, duration="55",
+                     pix_fmt="yuv420p", r_frame_rate="30/1", nb_frames="1650")
+        with patch.object(reel.subprocess, "check_output") as probe:
+            probe.return_value = json.dumps({"streams": [video, audio]})
+            reel.check_upload(self.video, 55)
+            for stream in (dict(video, nb_frames="900"), dict(video, duration="30"), dict(audio, duration="30")):
+                probe.return_value = json.dumps({"streams": [stream, audio] if stream["codec_type"] == "video"
+                                                     else [video, stream]})
+                with self.assertRaises(ValueError):
+                    reel.check_upload(self.video, 55)

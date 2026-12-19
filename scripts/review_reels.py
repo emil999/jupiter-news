@@ -18,9 +18,8 @@ def review(directory, ids, scripts, posted):
             raise ValueError(f"{key}: повторное утверждение запрещено")
         script = scripts[key]
         path = directory / (key+".mp4")
-        if len(script["voiceover"]) != 6 or len(script["scenes"]) != 6:
-            raise ValueError(key)
-        reel.check_upload(path)
+        duration, _ = reel.timing(script)
+        reel.check_upload(path, duration)
         # Bind the reviewed export to the full script. Never overwrite another release.
         target = reel.VIDEO_DIR / path.name
         if target.exists() and target.read_bytes() != path.read_bytes():
@@ -28,7 +27,7 @@ def review(directory, ids, scripts, posted):
         if not target.exists():
             shutil.copyfile(path, target)
         rows[key] = dict(publish_on=script["publish_on"], script_sha256=reel.script_digest(script),
-                         sha256=reel.digest(path.read_bytes()), reviewed_lines=6)
+                         sha256=reel.digest(path.read_bytes()), duration=duration, reviewed_lines=len(script["voiceover"]))
     with tempfile.TemporaryDirectory(dir=reel.APPROVED.parent) as tmp:
         name = Path(tmp) / "approved.json"
         reel.write_json(name, rows)

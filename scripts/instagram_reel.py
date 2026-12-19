@@ -10,6 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from reels.timing import DURATIONS, FPS, timing
 from instagram_publish import BOT_CTA, git, graph_base, graph_error, http
 
 MSK = timezone(timedelta(hours=3))
@@ -112,7 +114,9 @@ def graph(method, node, token, **params):
     return json.loads(body)
 
 
-def check_upload(path):
+def check_upload(path, duration=30):
+    if type(duration) is not int or duration not in DURATIONS:
+        raise ValueError("Неверная длительность Reels")
     info = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries",
         "stream=codec_type,codec_name,channels,sample_rate,bit_rate,width,height,duration,nb_frames,r_frame_rate,pix_fmt", "-of", "json", str(path),
@@ -123,9 +127,10 @@ def check_upload(path):
     # ffprobe may call 8-bit 4:2:0 yuvj420p for full-range sources.
     if ((video.get("width"), video.get("height")) != (1080, 1920)
             or video.get("pix_fmt") not in {"yuv420p", "yuvj420p"}
-            or video.get("r_frame_rate") != "30/1" or video.get("nb_frames") != "900"
-            or not 29.9 <= float(audio.get("duration", 0)) <= 30.15):
-        raise ValueError("Нужен вертикальный ролик 1080×1920, 900 кадров и 30 секунд звука")
+            or video.get("r_frame_rate") != "30/1" or video.get("nb_frames") != str(duration * FPS)
+            or not duration - .1 <= float(video.get("duration", 0)) <= duration + .1
+            or not duration - .1 <= float(audio.get("duration", 0)) <= duration + .15):
+        raise ValueError(f"Нужен ролик 1080×1920, {duration * FPS} кадров и {duration} секунд звука")
     if (len(streams) != 2 or video.get("codec_name") != "h264"
             or audio.get("codec_name") != "aac" or audio.get("channels") != 2
             or audio.get("sample_rate") != "44100" or not 96000 <= int(audio.get("bit_rate", 0)) <= 144000):
@@ -171,12 +176,13 @@ def video_file(script):
 def approved_file(script):
     path = video_file(script)
     row = read_json(APPROVED, {}).get(script["id"], {})
+    duration, _ = timing(script)
     if (row.get("script_sha256") != script_digest(script)
             or row.get("publish_on") != script["publish_on"]
-            or row.get("reviewed_lines") != len(script["voiceover"]) or len(script["voiceover"]) != 6
+            or row.get("reviewed_lines") != len(script["voiceover"]) or row.get("duration", 30) != duration
             or row.get("sha256") != digest(path.read_bytes())):
         raise ValueError(f"{path}: файл или сценарий не прошёл проверку, публикация остановлена")
-    check_upload(path)
+    check_upload(path, duration)
     return path, row["sha256"]
 
 
@@ -204,7 +210,7 @@ def prepare(script, slot, ig_user, token):
     container = graph("POST", ig_user + "/media", token, media_type="REELS",
                       video_url=url, caption=caption,
                       share_to_feed="true", thumb_offset="2800")
-    pending = {"id": script["id"], "video_sha256": checksum, "container": container["id"], "caption": caption,
+    pending = {"id": script["id"], "duration": timing(script)[0], "video_sha256": checksum, "container": container["id"], "caption": caption,
                "series": script.get("series", series_for(slot)), "slot": slot.isoformat(),
                "publish_on": script.get("publish_on", slot.isoformat()),
                "created_at": datetime.now(timezone.utc).isoformat()}
@@ -307,6 +313,8 @@ def main():
         posted.append(scenario_id)
     history[scenario_id] = {"media_id": media["id"], "published_at": media["timestamp"],
                             "series": pending["series"], "publish_on": pending["publish_on"]}
+    if "duration" in pending:
+        history[scenario_id]["duration"] = pending["duration"]
     if pending.get("video_sha256"):
         history[scenario_id]["video_sha256"] = pending["video_sha256"]
     if media.get("permalink"):

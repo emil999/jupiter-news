@@ -8,11 +8,11 @@ import urllib.error
 import urllib.request
 import urllib.parse
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from instagram_publish import graph_base
-from instagram_reel import START, series_for
+from instagram_reel import MSK, START, series_for
 
 LAST_SLOT = START + timedelta(weeks=4) - timedelta(days=1)
 # The last 7-day observation may arrive the morning after its scheduled date.
@@ -156,6 +156,53 @@ def review(pubs, snapshots, issues, expected=EXPECTED):
 WEEKLY = Path("reels/weekly-review.json")
 
 
+TRIAL_START = date(2026, 12, 20)
+TRIAL = {(TRIAL_START + timedelta(days=n)).isoformat(): (55 if n % 2 == 0 else 30)
+         for n in range(14)}
+TRIAL_REPORT = TRIAL_START + timedelta(days=21)
+
+
+def duration_review(publications, snapshots):
+    """Compare only planned, confirmed publications observed at the same age."""
+    expected = {str(k): v for k, v in Counter(TRIAL.values()).items()}
+    buckets = {key: {seconds: [] for seconds in expected}
+               for key in ("avg_watch_time", "saves_per_1000_reached", "shares_per_1000_reached")}
+    cohort = {k: v for k, v in publications.items() if v.get("publish_on") in TRIAL}
+    dates = Counter(v["publish_on"] for v in cohort.values())
+    media = Counter(v.get("media_id") for v in cohort.values())
+    counts = dict.fromkeys(expected, 0)
+    for slug, pub in cohort.items():
+        day, ident = pub["publish_on"], pub.get("media_id")
+        if not ident or dates[day] != 1 or media[ident] != 1 or pub.get("duration") != TRIAL[day]:
+            continue
+        published = timestamp(pub["published_at"])
+        if published.astimezone(MSK).date().isoformat() != day or pub.get("series") != series_for(date.fromisoformat(day)):
+            continue
+        seconds = str(TRIAL[day])
+        counts[seconds] += 1
+        snap = snapshots.get(slug, {})
+        if snap.get("media_id") != ident or not snap.get("observed_at"):
+            continue
+        age = timestamp(snap["observed_at"]) - published
+        if not timedelta(days=7) <= age < timedelta(days=8):
+            continue
+        for key, value in kpis(snap.get("values", {})).items():
+            buckets[key][seconds].append(value)
+    metrics = {}
+    for key, groups in buckets.items():
+        coverage = {k: len(v) for k, v in groups.items()}
+        leaders = []
+        if coverage == expected:
+            medians = {k: statistics.median(v) for k, v in groups.items()}
+            leaders = [k for k, v in medians.items() if v == max(medians.values())]
+        metrics[key] = {"coverage": coverage, "leaders": leaders}
+    complete = all(row["coverage"] == expected for row in metrics.values())
+    return {"start": min(TRIAL), "through": max(TRIAL), "expected_per_duration_seconds": expected,
+            "published": counts, "status": "complete" if complete else "partial",
+            "method": "Median by duration at age 168 to under 192 hours. Each KPI requires both full groups. Descriptive only.",
+            "metrics": metrics}
+
+
 def weekly_review(now, publications, snapshots, issues):
     # At Monday's report the cohort from two Mondays ago has had a full seven days.
     local = now.astimezone(timezone(timedelta(hours=3))).date()
@@ -174,6 +221,8 @@ def weekly_review(now, publications, snapshots, issues):
     if len(pubs) != len(days):
         result["status"] = "partial"
     # Publishing only coverage and series rankings. Raw reach, watch time and counts stay private.
+    if TRIAL_REPORT <= local <= TRIAL_REPORT + timedelta(days=21):
+        result["duration_trial"] = duration_review(publications, snapshots)
     WEEKLY.write_text(json.dumps(result, indent=2) + "\n")
 
 
@@ -237,6 +286,7 @@ def run(now):
                 age = now - timestamp(pub["published_at"])
                 final_issues[slug] = ["observation_window_missed" if age >= timedelta(days=8) else "awaiting_observation"]
         result = review(pubs, snapshots, final_issues)
+        result["duration_trial"] = duration_review(pubs, snapshots)
         REVIEW.write_text(json.dumps(result, indent=2) + "\n")
         if result["status"] == "partial":
             print("::warning::Incomplete pilot coverage. Check publication dates, Meta permissions, metric availability and workflow history for missed windows.")

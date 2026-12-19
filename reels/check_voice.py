@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from study import CUTS
+from timing import timing
 from voiceover import RATE, render_voiceover, spoken_form
 
 
@@ -58,11 +58,12 @@ def check_pronunciation():
 
 
 def check(script, preview_dir=None):
+    total, cuts = timing(script)
     with tempfile.TemporaryDirectory() as target:
-        audio, subtitles = render_voiceover(script, 30, Path(target))
+        audio, subtitles = render_voiceover(script, total, Path(target))
         with wave.open(str(audio), "rb") as wav:
             samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
-            if wav.getframerate() != RATE or len(samples) != 30 * RATE or not samples.any():
+            if wav.getframerate() != RATE or len(samples) != total * RATE or not samples.any():
                 raise ValueError(f"{script['id']}: проверьте длительность и уровень речи")
         lines = subtitles.read_text(encoding="utf-8").splitlines()
         if sum(" --> " in line for line in lines) != len(script["voiceover"]):
@@ -74,7 +75,7 @@ def check(script, preview_dir=None):
             for line in lines:
                 if " --> " in line:
                     start, end = map(seconds, line.split(" --> "))
-                    if not any(a <= start < end <= b for a, b in zip(CUTS, CUTS[1:])):
+                    if not any(a <= start < end <= b for a, b in zip(cuts, cuts[1:])):
                         raise ValueError(f"{script['id']}: проверьте границы сцены {line}")
         if preview_dir is not None:
             preview_dir.mkdir(parents=True, exist_ok=True)
@@ -82,7 +83,7 @@ def check(script, preview_dir=None):
             stem = Path(script["id"]).name
             for path in (audio, subtitles):
                 shutil.copyfile(path, preview_dir / (stem + path.suffix))
-    print(f"{script['id']}: звук, тайминг и субтитры проверены, длительность 30 секунд")
+    print(f"{script['id']}: звук, тайминг и субтитры проверены, длительность {total} секунд")
 
 
 def main():
