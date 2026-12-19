@@ -382,5 +382,14 @@
   "fingerprint": "9be693e05ed57e4b45b4899efeb30a74c5064b4a20a48cb782f15abe67d7f84e",
   "updated_at": "2026-12-19T15:02:56.139011+03:00",
   "published_at": "2026-12-19T15:02:56.139011+03:00"
+ },
+ "2026-12-19-18-vopros-pered-pokupkoy": {
+  "publish_at": "2026-12-19 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000487955903919",
+  "fingerprint": "41beef9994690630408172162bfaf9186b542a07e8521173ae7a2dca7f89897e",
+  "updated_at": "2026-12-19T18:02:51.579152+03:00"
  }
 }
