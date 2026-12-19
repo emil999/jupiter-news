@@ -101,19 +101,18 @@ def due(pub, now):
     return timedelta(days=7) <= now - timestamp(pub["published_at"]) < timedelta(days=8)
 
 
-def account_reels(user, token, cutoff):
+def account_media(user, token, cutoff):
     """Fetch the account timeline through the oldest due Reel. Never follow a returned URL."""
     params = {"fields": "id,media_product_type,permalink,timestamp", "limit": 100}
-    reels = {}
+    media = {}
     for _ in range(5):
         page = graph_get(f"{user}/media", params, token)
         rows = page["data"]
         for row in rows:
-            if row["media_product_type"] == "REELS":
-                reels[row["id"]] = row
+            media[row["id"]] = row
         paging = page.get("paging", {})
         if not paging.get("next") or (rows and max(timestamp(r["timestamp"]) for r in rows) < cutoff):
-            return reels
+            return media
         params["after"] = paging["cursors"]["after"]
         if not params["after"]:
             break
@@ -127,12 +126,13 @@ def verify_access(pubs, token, now):
         print("::error::Missing IG_USER_ID or IG_ACCESS_TOKEN.")
         return None
     try:
-        reels = account_reels(user, token, now - timedelta(days=8))
+        media = account_media(user, token, now - timedelta(days=8))
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         print(f"::error::Listing Instagram media failed: {graph_issue(error)}")
         return None
     known = {p["media_id"] for p in pubs.values()}
-    control = next((key for key in reels if key in known or not known), None)
+    control = next((key for key, row in media.items() if row.get("media_product_type") == "REELS"
+                    and (key in known or not known)), None)
     if not control:
         print("::error::No matching Reel in the Instagram account. Check IG_USER_ID and media access.")
         return None
@@ -141,7 +141,7 @@ def verify_access(pubs, token, now):
         print("::error::Insights control failed. Check the warnings above.")
         return None
     print("Instagram Reel Insights: control confirmed access to all four metrics.")
-    return reels
+    return media
 
 
 def read_observation(slug, pub, token, controls):
@@ -149,26 +149,29 @@ def read_observation(slug, pub, token, controls):
     ident = pub["media_id"]
     print(f"Checking {slug} (slot {pub['publish_on']}, published {pub['published_at']}).")
     values, reasons = observe(ident, token)
-    if values or not reasons or not all(r.startswith(("object_inaccessible ", "invalid_request ")) for r in reasons):
+    if values or len(reasons) != 1 or not reasons[0].startswith("object_inaccessible "):
         return values, reasons
-    # Meta 100 alone is ambiguous. Verify the object separately from its insights.
+    # Require Meta 100/33 on both endpoints. A generic 100 can be a bad metric.
     try:
         graph_get(ident, {"fields": "id"}, token)
     except (OSError, ValueError) as error:
         issue = graph_issue(error)
-        print(f"::warning::{slug}: direct media lookup failed: {issue}")
-        if not issue.startswith(("object_inaccessible ", "invalid_request ")):
+        if not issue.startswith("object_inaccessible "):
+            print(f"::error::{slug}: direct media lookup failed: {issue}")
             return {}, [issue]
     else:
         print(f"::error::{slug}: media is readable, but Instagram rejected its Insights requests.")
         return {}, reasons
-    reels = controls()
-    if reels is None or ident in reels:
+    media = controls()
+    if media is None:
         return {}, reasons
-    if pub.get("permalink") and any(row.get("permalink") == pub["permalink"] for row in reels.values()):
+    if ident in media:
+        print(f"::error::{slug}: media is still listed in the account but cannot be read by ID.")
+        return {}, reasons
+    if pub.get("permalink") and any(row.get("permalink") == pub["permalink"] for row in media.values()):
         print(f"::error::{slug}: permalink belongs to a different media ID. Check the publication record.")
         return {}, ["media_id_mismatch"]
-    print(f"::warning::{slug}: media unavailable by ID and absent from the account feed. "
+    print(f"::warning::{slug}: media unavailable by ID (Meta 100/33) and absent from the account feed. "
           "Excluded from coverage, not counted as zero. Will check again within the observation window.")
     return {}, ["media_unavailable"]
 

@@ -103,11 +103,30 @@ class ObservationTest(unittest.TestCase):
         self.assertIn("22/insights", self.requests)
         self.assertFalse(any(f.exists() for f in (self.path, ri.WEEKLY, ri.REVIEW)))
 
-    def test_invalid_metric_on_readable_media_is_an_error(self):
+    def test_generic_100_must_not_be_downgraded(self):
         self.responses["11/insights"] = lambda: rejected(subcode=None)
+        self.assertEqual(ri.run(self.now), 1)
+        self.assertNotIn("11", self.requests)
+        self.assertNotIn("media_unavailable", self.path.read_text())
+        self.responses["11/insights"] = rejected
+        self.responses["11"] = lambda: rejected(subcode=None)
         self.assertEqual(ri.run(self.now), 1)
         self.assertIn("11", self.requests)
         self.assertNotIn("media_unavailable", self.path.read_text())
+
+    def test_readable_media_with_rejected_insights_is_an_error(self):
+        self.responses["11/insights"] = rejected
+        self.assertEqual(ri.run(self.now), 1)
+        self.assertNotIn("media_unavailable", self.path.read_text())
+
+    def test_timeline_follows_only_the_cursor_and_checks_next_page(self):
+        pages = [{"data": [self.recent], "paging": {"next": "untrusted", "cursors": {"after": "next"}}},
+                 {"data": [dict(self.recent, id="11")]}]
+        with patch.object(ri, "graph_get", side_effect=pages) as get:
+            media = ri.account_media("77", "token", self.now - timedelta(days=8))
+        self.assertEqual(set(media), {"11", "33"})
+        self.assertEqual(get.call_args.args[0], "77/media")
+        self.assertEqual(get.call_args.args[1]["after"], "next")
 
     def test_missing_permissions_rate_limit_and_timeout_do_not_pass(self):
         for failure in (lambda: rejected(190), lambda: rejected(10), lambda: rejected(4, status=429), TimeoutError):
