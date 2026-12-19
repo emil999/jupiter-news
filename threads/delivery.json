@@ -358,5 +358,14 @@
   "fingerprint": "152e1f12bd7156d088b1643fc8e304fc7e7aeb11773d7c39d4c8ebe10c64e21d",
   "updated_at": "2026-12-19T09:02:49.511983+03:00",
   "published_at": "2026-12-19T09:02:49.511983+03:00"
+ },
+ "2026-12-19-12-vkladysh-raschet": {
+  "publish_at": "2026-12-19 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000422810903919",
+  "fingerprint": "951f35901e4c9f8343faca988dcafd88ffe87ea27a9e6b3842a334ac5ecfc7fc",
+  "updated_at": "2026-12-19T12:02:50.050826+03:00"
  }
 }
