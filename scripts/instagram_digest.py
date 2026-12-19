@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+import uuid
 import time
 from datetime import date, datetime, time as wall_time, timedelta, timezone
 from urllib.parse import quote, urlencode, urlparse
@@ -19,7 +20,11 @@ from instagram_publish import CHINA_CTA, git, graph_base, graph_error, http, is_
 MSK = timezone(timedelta(hours=3))
 LAUNCH = date(2026, 12, 11)
 FIRST_SOURCE_DAY = date(2026, 12, 10)
+ARM_FROM = wall_time(19, 15)
+PREPARE = wall_time(21, 15)
 START = wall_time(21, 30)
+RECOVER_BEFORE = wall_time(3)
+
 MAX_SLIDES = 10
 STATE = "instagram_digest_state.json"
 DIGEST_PREFIX = "Дайджест Jupiter Agency · "
@@ -38,6 +43,43 @@ def utc_timestamp(value):
     return dt
 
 
+def clock():
+    return datetime.now(MSK)
+
+
+def edition_at(now):
+    """A late scheduler may still serve the preceding edition, never tomorrow's."""
+    now = now.astimezone(MSK)
+    if now.time() < RECOVER_BEFORE:
+        day = now.date() - timedelta(days=1)
+    elif now.time() >= ARM_FROM:
+        day = now.date()
+    else:
+        return None
+    return day if day >= LAUNCH else None
+
+
+def wait_until(moment):
+    while (remaining := (moment - clock()).total_seconds()) > 0:
+        time.sleep(min(remaining, 300))
+        if remaining > 300:
+            print(f"Время по Москве {clock():%H:%M:%S}. Ждём {moment:%H:%M:%S}.", flush=True)
+
+
+def arm():
+    day = edition_at(clock())
+    if not day:
+        print("Вне окна подготовки и восстановления дайджеста.")
+        return
+    when = datetime.combine(day, PREPARE, MSK)
+    print(f"Дайджест {day}. Подготовка с {when.isoformat()}, выпуск в 21:30 МСК.", flush=True)
+    wait_until(when)
+    if edition_at(clock()) != day:
+        raise RuntimeError("Время резервного запуска истекло")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+        print(f"day={day}", file=out)
+
+
 def checkpoint(message, paths):
     git("config", "user.name", "github-actions[bot]")
     git("config", "user.email", "41898333+github-actions[bot]@users.noreply.github.com")
@@ -49,7 +91,16 @@ def checkpoint(message, paths):
         diff.check_returncode()
     git("commit", "-m", message, "--", *paths)
     for attempt in range(3):
-        git("pull", "--rebase", "origin", "main")
+        # Do not let a rebase silently merge a second claim, even when Git
+        # could merge two edits to different lines of the same ledger.
+        git("fetch", "--no-tags", "origin", "main")
+        if subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD"]).returncode == 0:
+            # Lost acknowledgement of a successful push.
+            git("diff", "--quiet", "HEAD", "FETCH_HEAD", "--", STATE, POSTED)
+            git("merge", "--ff-only", "FETCH_HEAD")
+            return
+        git("diff", "--quiet", "HEAD^", "FETCH_HEAD", "--", STATE, POSTED)
+        git("rebase", "FETCH_HEAD")
         if subprocess.run(["git", "push", "origin", "HEAD:main"]).returncode == 0:
             return
         if attempt < 2:
@@ -201,8 +252,12 @@ def host_images(items):
             if attempt < 5:
                 time.sleep(3)
         else:
-            raise RuntimeError(f"GitHub пока не отдаёт слайд {url.rsplit('/', 1)[-1]}")
+            raise TemporaryPreparationError(f"GitHub пока не отдаёт слайд {url.rsplit('/', 1)[-1]}")
     return urls
+
+
+class TemporaryPreparationError(RuntimeError):
+    """Retryable failure before submission. Never wrap media_publish in this."""
 
 
 class MissingContainer(RuntimeError):
@@ -231,7 +286,10 @@ class Graph:
             ):
                 raise MissingContainer(f"Instagram: контейнер {node} больше недоступен")
             reason = graph_error(body).replace(self.token, "[redacted]")
-            raise RuntimeError(f"Instagram {method} {node}: HTTP {status}, {reason}")
+            error_type = RuntimeError
+            if transient(status) and node == self.user + "/media":
+                error_type = TemporaryPreparationError
+            raise error_type(f"Instagram {method} {node}: HTTP {status}, {reason}")
         return json.loads(body)
 
     def recent(self, since):
@@ -356,169 +414,293 @@ def digest_in_feed(recent, day, last):
 
 
 def confirm(state, posted, pending, day, media_id=None):
+    if not media_id:
+        raise RuntimeError("Instagram не подтвердил идентификатор публикации")
     state.pop("pending", None)
-    state["last_digest"] = {"day": day.isoformat(), "ids": pending["ids"],
-                            "media_id": media_id, "creation_id": pending["creation_id"]}
+    receipt = {"day": pending["day"], "ids": pending["ids"], "media_id": media_id,
+               "creation_id": pending["creation_id"]}
     if "slide_count" in pending:
-        state["last_digest"]["slide_count"] = pending["slide_count"]
-    if pending.get("makeup"):
-        state["last_digest"].update(day=pending["day"], published_on=day.isoformat())
+        receipt["expected_slide_count"] = pending["slide_count"]
+    if pending.get("makeup") or pending["day"] != day.isoformat():
+        receipt["published_on"] = day.isoformat()
+    state["last_digest"] = receipt
     posted.extend(pid for pid in pending["ids"] if pid not in posted)
+    # First save the publication ID. A metadata timeout must never cause a repost.
     persist(state, posted)
 
 
-def run(now, graph):
-    # Recheck the real clock just before submission if a late backup spans midnight.
+def metadata(graph, state, posted):
+    receipt = state["last_digest"]
+    media_id = receipt["media_id"]
+    fields = "id,media_type,permalink,timestamp"
+    expected = receipt.get("expected_slide_count", receipt.get("slide_count"))
+    if expected != 1:
+        fields += ",children{id}"
+    info = graph.request("GET", media_id, {"fields": fields})
+    if info.get("id") != media_id or not info.get("permalink"):
+        raise RuntimeError(f"Instagram подтвердил {media_id}, проверьте ссылку и ID")
+    published = utc_timestamp(info["timestamp"]).astimezone(MSK)
+    count = len(info.get("children", {}).get("data", [])) if info["media_type"] == "CAROUSEL_ALBUM" else 1
+    if not count:
+        raise RuntimeError(f"Instagram пока не вернул слайды публикации {media_id}")
+    receipt.update(published_at=published.isoformat(), permalink=info["permalink"], slide_count=count)
+    if published.date().isoformat() != receipt["day"]:
+        receipt["published_on"] = published.date().isoformat()
+    persist(state, posted)
+    print(f"::notice::Instagram {info['media_type']}, слайдов: {count}, "
+          f"{published.isoformat()} {info['permalink']}")
+    if expected is not None and count != expected:
+        raise RuntimeError(f"Публикация {media_id} подтверждена, но слайдов {count} вместо {expected}")
+
+
+def record(graph, state, posted, pending, published_day, media_id):
+    confirm(state, posted, pending, published_day, media_id)
+    print(f"Дайджест за {pending['day']} опубликован: {media_id}, материалов: {len(pending['ids'])}")
+    metadata(graph, state, posted)
+
+
+class NoMaterials(TemporaryPreparationError):
+    """The input is not ready yet. Nothing was sent to Instagram."""
+
+
+def reconcile(graph, state, posted, recent, day, now):
+    """Resolve receipts first. Only a known, unsent container may reach publish."""
+    pending = state.get("pending")
+    if not pending:
+        return None
+    edition = date.fromisoformat(pending["day"])
+    if edition > day:
+        raise RuntimeError("В журнале уже есть более поздний выпуск. Отправка остановлена")
+    matches = [row for row in recent if (row.get("caption") or "").strip() == pending["caption"].strip()]
+    if len(matches) > 1:
+        raise RuntimeError("В Instagram найдено несколько совпадений, требуется сверка")
+    if matches:
+        row = matches[0]
+        record(graph, state, posted, pending, utc_timestamp(row["timestamp"]).astimezone(MSK).date(), row["id"])
+        return None
+
+    cid = pending["creation_id"]
+    if pending.get("confirmed_at"):
+        if edition == day:
+            raise RuntimeError(f"Контейнер {cid} уже опубликован. Ожидается ID в ленте, без повтора")
+        # A previous edition must not consume this evening's slot.
+        state["last_undated_confirmation"] = state.pop("pending")
+        persist(state, posted)
+        return None
+
+    # Legacy pending records contain no proof that media_publish was never called.
+    prepared = pending.get("phase") == "prepared" and not pending.get("submission_id")
+    try:
+        code = graph.status(cid)
+    except MissingContainer:
+        if prepared and edition == day:
+            raise
+        code = "UNKNOWN"
+    if code == "PUBLISHED":
+        pending["confirmed_at"] = now.isoformat()
+        posted.extend(pid for pid in pending["ids"] if pid not in posted)
+        persist(state, posted)
+        raise RuntimeError(f"Instagram подтвердил контейнер {cid}, ожидаем ID и время в ленте. Без повтора")
+    if not prepared:
+        if edition == day:
+            raise RuntimeError(f"Есть попытка отправки {cid} ({code}). Проверьте Instagram, повтор запрещён")
+        # Keep the older attempt and its candidate IDs isolated. Absence from the
+        # feed is not proof of failure, but it should not block unrelated days.
+        state.setdefault("unresolved", {})[pending["day"]] = state.pop("pending")
+        persist(state, posted)
+        print(f"::warning::Старый контейнер {cid} требует сверки. Его материалы исключены.")
+        return None
+    if code in ("ERROR", "EXPIRED") or edition != day:
+        state.pop("pending")
+        persist(state, posted)
+        return None
+    if code not in ("IN_PROGRESS", "FINISHED"):
+        raise RuntimeError(f"Неизвестный статус контейнера {cid} ({code})")
+    return pending
+
+
+def prepare_edition(now, day, graph, recent, state, posted):
+    excluded = set(posted)
+    for row in state.get("unresolved", {}).values():
+        excluded.update(row["ids"])
+    posts = candidates(max(now, datetime.combine(day, START, MSK)), excluded)
+    # Never include material from tomorrow in a late recovery after midnight.
+    posts = [post for post in posts if not post.get("created_at")
+             or utc_timestamp(post["created_at"]) <= min(now, datetime.combine(day, wall_time.max, MSK))]
+    legacy_heads = {(row.get("caption") or "")[:120] for row in recent}
+    recovered = [post["id"] for post in posts if legacy_caption(post)[:120] in legacy_heads]
+    if recovered:
+        posted.extend(recovered)
+        persist(state, posted)
+    groups = {}
+    invalid = 0
+    eligible = [p for p in posts if p["id"] not in recovered]
+    for post, data, rejected in prepared_covers(eligible):
+        if data is None:
+            invalid += int(rejected)
+            continue
+        # Keep one aspect ratio so Instagram won't crop text, logos or sources.
+        items = groups.setdefault(cover_format(data), [])
+        if len(digest_caption(day, [p for p, _ in items] + [post], details=False)) > 2200:
+            print(f"::warning::{post['id']}: заголовок и источник не помещаются в подпись")
+            invalid += 1
+            continue
+        items.append((post, data))
+        if len(items) == MAX_SLIDES:
+            break
+    if not groups or not any(groups.values()):
+        if invalid:
+            raise NoMaterials(f"Дайджест не опубликован. Отклонено материалов: {invalid}")
+        raise NoMaterials("Нет новых материалов с готовыми обложками")
+    ratio, items = max(groups.items(), key=lambda pair: len(pair[1]))
+    articles = [post for post, _ in items]
+    print(f"Обложек в выпуске: {len(articles)}, формат {ratio}")
+    caption = digest_caption(day, articles)
+    urls = host_images(items)
+    # Committing the images can rebase onto a newer main. Never overwrite another
+    # publisher's status with the snapshot taken before the download.
+    if load_json(STATE, {}) != state or load_json(POSTED, []) != posted:
+        raise RuntimeError("Журнал изменился во время подготовки обложек. Требуется сверка с main")
+    cid = create_container(graph, urls, caption)
+    pending = {"day": day.isoformat(), "ids": [p["id"] for p in articles], "caption": caption, "creation_id": cid,
+               "phase": "prepared", "prepared_at": now.isoformat(), "slide_count": len(urls)}
+    state["pending"] = pending
+    # The parent ID must be durably on origin/main before any media_publish attempt.
+    persist(state, posted)
+    return pending
+
+def run(now, graph, edition=None):
+    """Run one edition. A fixed clock is only used for offline tests."""
     live = now is None
-    now = datetime.now(MSK) if live else now.astimezone(MSK)
-    day = now.date()
+    now = clock() if live else now.astimezone(MSK)
+    day = edition or now.date()
+    target = datetime.combine(day, START, MSK)
+    if (edition_at(now) != day or now < datetime.combine(day, PREPARE, MSK)
+            or (not edition and now < target)):
+        if edition:
+            raise RuntimeError(f"Дайджест {day} вне окна отправки")
+        return
+
     state = load_json(STATE, {})
     posted = load_json(POSTED, [])
-    pending = state.get("pending")
-    in_window = day >= LAUNCH and now.time() >= START
-    if not pending and (not in_window or state.get("last_digest", {}).get("day") == day.isoformat()):
+    last = state.get("last_digest", {})
+    if last.get("day", "") >= day.isoformat():
+        if not last.get("media_id") or state.get("pending"):
+            raise RuntimeError("Противоречие в журнале дайджеста. Сверьте Instagram, повтор запрещён")
+        if last["day"] == day.isoformat() and not (last.get("permalink") and last.get("published_at")
+                                                  and last.get("slide_count")):
+            metadata(graph, state, posted)
+        print(f"Дайджест уже подтверждён: {last['day']}, {last['media_id']}. Повтор не нужен.")
         return
 
     since = now - MAX_AGE
-    if pending:
-        since = min(since, datetime.combine(date.fromisoformat(pending["day"]), wall_time.min, MSK))
+    if state.get("pending"):
+        since = min(since, datetime.combine(date.fromisoformat(state["pending"]["day"]), wall_time.min, MSK))
     recent = graph.recent(since)
-    if pending:
-        match = next((row for row in recent if row.get("caption") == pending["caption"]), None)
-        if match:
-            actual_day = utc_timestamp(match["timestamp"]).astimezone(MSK).date()
-            confirm(state, posted, pending, actual_day, match["id"])
-            pending = None
-        elif pending.get("confirmed_at"):
-            # Even if the caption was subsequently edited or the post deleted, Meta
-            # already confirmed these IDs. Once that observation is from a previous
-            # day, it cannot consume today's slot. Preserve the known time as such.
-            confirmed_day = utc_timestamp(pending["confirmed_at"]).astimezone(MSK).date()
-            if day <= confirmed_day:
-                return
-            state["last_undated_confirmation"] = state.pop("pending")
-            persist(state, posted)
-            pending = None
-        else:
-            cid = pending["creation_id"]
-            # Graph expires an unpublished container after 24 hours. Some expired nodes
-            # disappear instead of reporting EXPIRED. Reconcile against media first.
-            born = utc_timestamp(pending["prepared_at"]) if "prepared_at" in pending else datetime.combine(
-                date.fromisoformat(pending["day"]), wall_time.max, MSK)
-            old_container = now - born > timedelta(hours=26)
-            try:
-                code = graph.status(cid)
-            except MissingContainer:
-                if not old_container:
-                    raise
-                code = "EXPIRED"
-            if old_container and code == "IN_PROGRESS":
-                code = "EXPIRED"
-            if code == "PUBLISHED":
-                # The media exists, but its actual Moscow date is unknown. A delayed
-                # result may belong to yesterday. Keep the durable pending record
-                # and only reconcile from a dated feed row; never submit it again.
-                pending["confirmed_at"] = now.isoformat()
-                posted.extend(pid for pid in pending["ids"] if pid not in posted)
-                persist(state, posted)
-                print("Instagram подтвердил публикацию, ожидаем идентификатор и время в ленте")
-                return
-            if code in ("ERROR", "EXPIRED") or (pending["day"] != day.isoformat() and code == "FINISHED" and in_window):
-                # Before replacing a previous day's finished container we have checked both its
-                # status and the complete relevant feed. It will never be submitted by this job again.
-                state.pop("pending")
-                persist(state, posted)
-                pending = None
-            elif pending["day"] != day.isoformat() or not in_window:
-                print(f"Ожидание результата предыдущего дайджеста ({code})")
-                return
-
+    pending = reconcile(graph, state, posted, recent, day, now)
     last = state.get("last_digest", {})
-    if not in_window or last.get("day") == day.isoformat() or digest_in_feed(recent, day, last):
+    if last.get("day") == day.isoformat() and last.get("media_id"):
         return
+    if digest_in_feed(recent, day, last):
+        raise RuntimeError("В Instagram найден дайджест без совпадающей квитанции. Сверьте ID, повтор запрещён")
+    if pending and set(pending["ids"]).intersection(posted):
+        raise RuntimeError("В контейнере есть уже опубликованные материалы. Требуется сверка")
     if not pending:
-        posts = candidates(now, set(posted))
-        legacy_heads = {(row.get("caption") or "")[:120] for row in recent}
-        recovered = [post["id"] for post in posts if legacy_caption(post)[:120] in legacy_heads]
-        if recovered:
-            posted.extend(recovered)
-            persist(state, posted)
-        groups = {}
-        invalid = 0
-        eligible = [p for p in posts if p["id"] not in recovered]
-        for post, data, rejected in prepared_covers(eligible):
-            if data is None:
-                invalid += int(rejected)
-                continue
-            # Keep one aspect ratio so Instagram won't crop text, logos or sources.
-            items = groups.setdefault(cover_format(data), [])
-            if len(digest_caption(day, [p for p, _ in items] + [post], details=False)) > 2200:
-                print(f"::warning::{post['id']}: заголовок и источник не помещаются в подпись")
-                invalid += 1
-                continue
-            items.append((post, data))
-            if len(items) == MAX_SLIDES:
-                break
-        if not groups or not any(groups.values()):
-            if invalid:
-                raise RuntimeError(f"Дайджест не опубликован. Отклонено материалов: {invalid}")
-            print("Нет новых материалов с готовыми обложками")
-            return
-        ratio, items = max(groups.items(), key=lambda pair: len(pair[1]))
-        articles = [post for post, _ in items]
-        print(f"Обложек в выпуске: {len(articles)}, формат {ratio}")
-        caption = digest_caption(day, articles)
-        urls = host_images(items)
-        # Committing the images can rebase onto a newer main. Never overwrite another
-        # publisher's status with the snapshot taken before the download.
-        if load_json(STATE, {}) != state or load_json(POSTED, []) != posted:
-            print("Журнал изменился во время подготовки обложек. Повторим со свежими данными.")
-            return
-        cid = create_container(graph, urls, caption)
-        pending = {"day": day.isoformat(), "ids": [p["id"] for p in articles], "caption": caption, "creation_id": cid,
-                   "prepared_at": now.isoformat(), "slide_count": len(urls)}
-        state["pending"] = pending
-        # The parent ID must be durably on origin/main before any media_publish attempt.
-        persist(state, posted)
+        pending = prepare_edition(now, day, graph, recent, state, posted)
 
     cid = pending["creation_id"]
     wait_ready(graph, [cid])
-    if live and datetime.now(MSK).date() != day:
-        print("Наступил следующий московский день, дайджест отложен")
+    print(f"Контейнер {cid} готов к выпуску {day} в 21:30 МСК.", flush=True)
+    if live:
+        wait_until(target - timedelta(seconds=16))
+    elif now < target:
         return
-    media_id = graph.publish(cid)
-    if not media_id:
-        raise RuntimeError("Instagram не подтвердил идентификатор публикации")
-    confirm(state, posted, pending, day, media_id)
-    print(f"Дайджест за {day} опубликован: {media_id}, материалов: {len(pending['ids'])}")
+
+    # Recheck Instagram after the hold. A manual publication or a competing
+    # publisher must be detected before committing the one-way submission claim.
+    recent = graph.recent(since)
+    if digest_in_feed(recent, day, last):
+        raise RuntimeError("Во время ожидания в Instagram появился дайджест. Повтор запрещён")
+    if graph.status(cid) != "FINISHED":
+        raise RuntimeError(f"Контейнер {cid} не готов к отправке. Требуется сверка")
+    if live:
+        wait_until(target - timedelta(seconds=6))
+    before = clock() if live else now
+    if edition_at(before) != day:
+        raise RuntimeError("Окно отправки истекло до подтверждения")
+    # The unique claim also forces a Git conflict for two otherwise identical runs.
+    pending.update(phase="submitting", submission_id=uuid.uuid4().hex, claimed_at=before.isoformat())
+    persist(state, posted)
+    if live:
+        wait_until(target)
+    sent = clock() if live else now
+    if sent < target or edition_at(sent) != day:
+        raise RuntimeError("Контрольное время отправки вне окна. Проверьте часы")
+    print(f"Запрос media_publish для {day}, {sent.isoformat()}", flush=True)
     try:
-        # The receipt is already committed. A delayed metadata lookup is never a reason to repost.
-        fields = "id,media_type,permalink,timestamp"
-        expected = pending.get("slide_count", len(pending["ids"]))
-        if expected > 1:
-            fields += ",children{id}"
-        result = graph.request("GET", media_id, {"fields": fields})
-        slides = len(result.get("children", {}).get("data", [])) or 1
-        print(f"::notice::Instagram {result['media_type']}, слайдов: {slides}, "
-              f"{result['timestamp']} {result['permalink']}")
-        if slides != expected:
-            print("::warning::Проверьте количество слайдов в опубликованном дайджесте")
-    except (RuntimeError, ValueError, KeyError):
-        print("::warning::Публикация подтверждена, но ссылка пока не получена")
+        media_id = graph.publish(cid)
+        if not media_id:
+            raise RuntimeError("Instagram не вернул идентификатор публикации")
+    except (OSError, RuntimeError, ValueError, KeyError):
+        # The HTTP response can be lost after a successful publication.
+        # Only read the feed here. Never retry this POST, even on a timeout.
+        for delay in (0, 8, 20) if live else (0,):
+            if delay:
+                time.sleep(delay)
+            rows = graph.recent(since)
+            found = [row for row in rows if (row.get("caption") or "").strip() == pending["caption"].strip()]
+            if len(found) == 1 and found[0].get("id"):
+                row = found[0]
+                record(graph, state, posted, pending, utc_timestamp(row["timestamp"]).astimezone(MSK).date(), row["id"])
+                return
+        raise RuntimeError(f"Нет однозначного ответа на media_publish для {cid}. Повтор заблокирован") from None
+    record(graph, state, posted, pending, sent.date(), media_id)
+
+
+def scheduled(day, graph):
+    # Prepare again only for temporary input failures before release.
+    # After an attempt, any recovery must go through reconciliation.
+    retry_at = [datetime.combine(day, wall_time(21, m), MSK) for m in (21, 26, 29)]
+    while True:
+        try:
+            run(None, graph, day)
+            return
+        except TemporaryPreparationError as error:
+            now = clock()
+            if now >= datetime.combine(day, START, MSK):
+                raise
+            next_try = next((t for t in retry_at if t > now), None)
+            if not next_try:
+                raise
+            print(f"::warning::{error}. Повторная подготовка в {next_try:%H:%M} МСК.")
+            wait_until(next_try)
+            if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("DIGEST_DAY"):
+                git("fetch", "--no-tags", "origin", "main")
+                git("merge", "--ff-only", "FETCH_HEAD")
 
 
 def main():
     if sys.argv[1:] == ["--preview"]:
         preview()
         return 0
-    if len(sys.argv) != 1:
+    if sys.argv[1:] == ["--arm"]:
+        arm()
+        return 0
+    timed = len(sys.argv) == 3 and sys.argv[1] == "--scheduled"
+    if not timed and len(sys.argv) != 1:
         return 2
     user, token = (os.environ.get(k, "").strip() for k in ("IG_USER_ID", "IG_ACCESS_TOKEN"))
     if not user or not token:
         print("::error::Отсутствуют IG_USER_ID или IG_ACCESS_TOKEN")
         return 1
     try:
-        run(None, Graph(user, token))
+        graph = Graph(user, token)
+        if timed:
+            if not all(Path(p).is_file() for p in (STATE, POSTED, *QUEUES)):
+                raise RuntimeError("Не удалось прочитать очередь или журнал. Отправка остановлена")
+            scheduled(date.fromisoformat(sys.argv[2]), graph)
+        else:
+            run(None, graph)
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f"::error::{str(error).replace(token, '[redacted]')}")
         return 1

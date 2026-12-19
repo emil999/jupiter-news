@@ -1,18 +1,20 @@
 name: Instagram daily digest
 
 on:
-  schedule:
-    - cron: "10 18 * * *"  # Только проверка обложек, 21:10 МСК
-    # 21:30, 22:30 и 23:30 МСК. Повторные запуски сверяют журнал дайджеста.
-    - cron: "30 18-20 * * *"
-  workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/instagram-run"]
+    paths: ["queue_china.json", ".github/instagram-run"]
+  schedule:
+    # Дополнительные старты. Часы и дата выпуска проверяются на самом runner.
+    - cron: "23 17 * * *"
+    - cron: "7,26,36,53 18 * * *"
+    - cron: "17 19-21 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# One publisher across evening pushes, timers, manual runs and recovery.
 concurrency:
   group: instagram
   cancel-in-progress: false
@@ -21,21 +23,34 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 175
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false
+          path: clock
+          sparse-checkout: scripts
+      - name: Wait for digest preparation
+        id: clock
+        run: python3 -u clock/scripts/instagram_digest.py --arm
+      # Evening queue edits can precede the corresponding Telegram post.
+      # Never prepare an edition from the checkout taken before the wait.
+      - uses: actions/checkout@v4
+        if: steps.clock.outputs.day != ''
+        with:
+          ref: main
+          path: publisher
       - name: Enable fallback diagrams
-        run: python3 -m pip install --quiet Pillow==12.2.0 || echo '::warning::Резервная отрисовка может быть недоступна'
-      - name: Check covers without publishing
-        if: github.event.schedule == '10 18 * * *'
-        run: python3 scripts/instagram_digest.py --preview
+        if: steps.clock.outputs.day != ''
+        run: python3 -m pip install --retries 1 --timeout 12 --quiet Pillow==12.2.0 || echo '::warning::Резервная отрисовка может быть недоступна'
       - name: Publish daily digest
-        if: github.event.schedule != '10 18 * * *'
+        working-directory: publisher
+        if: steps.clock.outputs.day != ''
         env:
+          DIGEST_DAY: ${{ steps.clock.outputs.day }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
-        run: python3 scripts/instagram_digest.py
+        run: python3 -u scripts/instagram_digest.py --scheduled "$DIGEST_DAY"

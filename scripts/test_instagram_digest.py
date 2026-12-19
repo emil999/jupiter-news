@@ -1,6 +1,11 @@
 """Regression checks for Instagram daily digest. No network or publishing."""
+import copy
+import os
+import subprocess
+import tempfile
 import unittest
-from datetime import date, datetime
+from pathlib import Path
+from datetime import date, datetime, timedelta
 from unittest.mock import Mock, patch
 
 import instagram_digest as digest
@@ -66,7 +71,8 @@ class DigestTests(unittest.TestCase):
         graph.recent.return_value = []
         graph.status.return_value = "FINISHED"
         graph.publish.return_value = "published"
-        graph.request.return_value = dict(media_type="CAROUSEL_ALBUM", permalink="test", timestamp="test",
+        graph.request.return_value = dict(id="published", media_type="CAROUSEL_ALBUM", permalink="test",
+                                          timestamp="2026-12-12T18:30:01Z",
                                           children={"data": [{}, {}]})
         with (patch.object(digest, "load_json", side_effect=lambda path, default: db[path]),
               patch.object(digest, "persist"),
@@ -79,6 +85,271 @@ class DigestTests(unittest.TestCase):
             self.assertEqual([p["id"] for p, _ in host.call_args.args[0]], ["1", "2"])
             self.assertEqual(db[digest.POSTED], ["1", "2"])
             graph.publish.assert_called_once_with("container")
+
+
+class TimedDigestTests(unittest.TestCase):
+    day = date(2026, 12, 19)
+    start = datetime(2026, 12, 19, 21, 30, tzinfo=digest.MSK)
+
+    def setUp(self):
+        self.now = self.start - timedelta(minutes=15)
+        self.db = {digest.STATE: {}, digest.POSTED: []}
+        self.post = dict(id="story", title="Тест", text="Тест.", source="Jupiter Agency",
+                         created_at="2026-12-19T19:41:00+03:00")
+        self.sent = []
+        self.saved = []
+        self.graph = Mock()
+        self.graph.recent.return_value = []
+        self.graph.status.return_value = "FINISHED"
+        self.graph.request.return_value = self.info()
+        self.graph.publish.side_effect = self.send
+        self.patch("clock", side_effect=lambda: self.now)
+        self.patch("wait_until", side_effect=self.advance)
+        self.patch("load_json", side_effect=lambda key, _: copy.deepcopy(self.db[key]))
+        self.patch("persist", side_effect=self.save)
+        self.candidates = self.patch("candidates", side_effect=lambda dt, ids: [] if self.post["id"] in ids else [self.post])
+        self.cover = self.patch("cover", return_value=jpeg_header(1080, 1350))
+        self.host = self.patch("host_images", return_value=["slide"])
+        self.create = self.patch("create_container", return_value="container")
+        self.patch("time", sleep=Mock())
+
+    def patch(self, name, **kwargs):
+        p = patch.object(digest, name, **kwargs)
+        self.addCleanup(p.stop)
+        return p.start()
+
+    def info(self):
+        return dict(id="published", timestamp="2026-12-19T18:30:02Z",
+                    media_type="IMAGE", permalink="https://www.instagram.com/p/example/")
+
+    def advance(self, instant):
+        self.now = max(instant, self.now)
+
+    def save(self, state, posted):
+        self.db = {digest.STATE: copy.deepcopy(state), digest.POSTED: posted.copy()}
+        self.saved.append((self.now, self.db))
+
+    def send(self, cid):
+        claim = self.db[digest.STATE]["pending"]
+        self.assertEqual(claim["phase"], "submitting")
+        self.assertTrue(claim["submission_id"])
+        self.assertEqual(cid, claim["creation_id"])
+        self.sent.append(self.now)
+        return "published"
+
+    def test_gate_dates_and_early_job(self):
+        for hour, minute, expected in [(0, 0, self.day), (1, 17, self.day), (2, 59, self.day),
+                                       (3, 0, None), (11, 45, None), (19, 14, None),
+                                       (19, 15, self.day), (21, 30, self.day), (23, 59, self.day)]:
+            now = self.start.replace(hour=hour, minute=minute)
+            if hour < 3:
+                now += timedelta(days=1)
+            self.assertEqual(digest.edition_at(now), expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "output"
+            with patch.dict(os.environ, GITHUB_OUTPUT=str(out)):
+                self.now = self.start.replace(hour=11)
+                digest.arm()
+                self.assertFalse(out.exists())
+                self.now = self.start.replace(hour=19, minute=41)
+                digest.arm()
+                self.assertEqual(self.now, self.start - timedelta(minutes=15))
+                self.assertEqual(out.read_text(), "day=2026-12-19\n")
+
+    def test_clock_and_repeated_timers(self):
+        digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.sent, [self.start])
+        self.assertEqual(self.saved[0][1][digest.STATE]["pending"]["phase"], "prepared")
+        self.assertEqual(self.saved[1][1][digest.STATE]["pending"]["phase"], "submitting")
+        last = self.db[digest.STATE]["last_digest"]
+        self.assertEqual(last["published_at"], "2026-12-19T21:30:02+03:00")
+        self.assertEqual(last["permalink"], self.info()["permalink"])
+        self.assertEqual(last["slide_count"], 1)
+        for minutes in (1, 10, 90, 227):
+            self.now = self.start + timedelta(minutes=minutes)
+            digest.scheduled(self.day, self.graph)
+        self.create.assert_called_once()
+        self.graph.publish.assert_called_once_with("container")
+
+    def test_prepared_container_can_resume_without_rebuilding_or_early_send(self):
+        digest.run(self.now, self.graph, self.day)
+        self.graph.publish.assert_not_called()
+        digest.run(self.start, self.graph, self.day)
+        self.create.assert_called_once()
+        self.graph.publish.assert_called_once()
+
+    def test_delayed_past_midnight_keeps_both_editions_separate(self):
+        self.now = datetime(2026, 12, 20, 1, 17, tzinfo=digest.MSK)
+        self.graph.request.return_value = dict(self.info(), timestamp=self.now.isoformat())
+        new = dict(self.post, id="tomorrow", created_at="2026-12-20T00:02:00+03:00")
+        self.candidates.side_effect = lambda dt, ids: [p for p in (self.post, new) if p["id"] not in ids]
+        digest.scheduled(self.day, self.graph)
+        old = self.db[digest.STATE]["last_digest"]
+        self.assertEqual(old["published_on"], "2026-12-20")
+        self.assertEqual(old["day"], "2026-12-19")
+        self.assertEqual(old["ids"], ["story"])
+        self.graph.recent.return_value = [dict(id="published", timestamp=self.now.isoformat(),
+                                                caption=digest.DIGEST_PREFIX + "19.12.2026")]
+        self.now = self.start + timedelta(days=1)
+        self.graph.publish.side_effect = lambda cid: "next"
+        self.graph.request.return_value = dict(self.info(), id="next", timestamp=self.now.isoformat())
+        digest.scheduled(self.now.date(), self.graph)
+        self.assertEqual(self.graph.publish.call_count, 2)
+        self.assertEqual(self.db[digest.STATE]["last_digest"]["ids"], ["tomorrow"])
+
+    def test_timeout_without_answer_blocks_resubmission_even_if_finished(self):
+        self.graph.publish.side_effect = TimeoutError
+        with self.assertRaisesRegex(RuntimeError, "media_publish"):
+            digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.db[digest.STATE]["pending"]["phase"], "submitting")
+        self.now += timedelta(minutes=10)
+        with self.assertRaisesRegex(RuntimeError, "повтор запрещён"):
+            digest.scheduled(self.day, self.graph)
+        self.graph.publish.assert_called_once()
+        self.assertEqual(self.db[digest.POSTED], [])
+
+    def test_lost_response_reconciles_exact_caption_instead_of_resending(self):
+        def lost(cid):
+            self.graph.recent.return_value = [dict(self.info(), caption=self.db[digest.STATE]["pending"]["caption"])]
+            raise TimeoutError
+        self.graph.publish.side_effect = lost
+        digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.db[digest.STATE]["last_digest"]["media_id"], "published")
+        self.assertEqual(self.db[digest.POSTED], ["story"])
+        self.graph.publish.assert_called_once()
+
+    def test_no_post_on_failed_preflight_or_race(self):
+        stale = dict(self.info(), caption=digest.DIGEST_PREFIX+"19.12.2026")
+        self.graph.recent.side_effect = [[], [stale]]
+        with self.assertRaisesRegex(RuntimeError, "Повтор запрещён"):
+            digest.scheduled(self.day, self.graph)
+        self.graph.publish.assert_not_called()
+
+    def test_published_without_receipt_never_posts_again(self):
+        digest.run(self.now, self.graph, self.day)
+        self.graph.status.return_value = "PUBLISHED"
+        with self.assertRaisesRegex(RuntimeError, "ожидаем ID"):
+            digest.run(self.start, self.graph, self.day)
+        with self.assertRaisesRegex(RuntimeError, "уже опубликован"):
+            digest.run(self.start, self.graph, self.day)
+        self.graph.publish.assert_not_called()
+
+    def test_no_materials_is_not_a_successful_publication(self):
+        self.candidates.side_effect = lambda dt, ids: []
+        with self.assertRaises(digest.NoMaterials):
+            digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.candidates.call_count, 4)
+        self.graph.publish.assert_not_called()
+
+    def test_no_send_after_failed_claim(self):
+        def blocked(state, posted):
+            if state["pending"]["phase"] == "submitting":
+                raise RuntimeError("Конфликт main")
+            self.save(state, posted)
+        digest.persist.side_effect = blocked
+        with self.assertRaisesRegex(RuntimeError, "Конфликт main"):
+            digest.scheduled(self.day, self.graph)
+        self.graph.publish.assert_not_called()
+
+    def test_lost_metadata_is_read_again_without_publishing(self):
+        self.graph.request.side_effect = [TimeoutError, self.info()]
+        with self.assertRaises(TimeoutError):
+            digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.db[digest.STATE]["last_digest"]["media_id"], "published")
+        digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.db[digest.STATE]["last_digest"]["slide_count"], 1)
+        self.graph.publish.assert_called_once()
+
+    def test_old_job_cannot_send_outside_window(self):
+        self.now = self.start + timedelta(hours=6)
+        with self.assertRaisesRegex(RuntimeError, "вне окна"):
+            digest.scheduled(self.day, self.graph)
+        self.graph.publish.assert_not_called()
+
+    def test_expired_parent_is_rebuilt_only_before_an_attempt(self):
+        digest.run(self.now, self.graph, self.day)
+        self.graph.status.side_effect = ["EXPIRED", "FINISHED", "FINISHED"]
+        self.create.return_value = "fresh"
+        digest.run(self.start, self.graph, self.day)
+        self.assertEqual(self.create.call_count, 2)
+        self.graph.publish.assert_called_once_with("fresh")
+
+    def test_legacy_or_attempted_parent_cannot_be_submitted_again(self):
+        digest.run(self.now, self.graph, self.day)
+        del self.db[digest.STATE]["pending"]["phase"]
+        for code in ("FINISHED", "EXPIRED", "ERROR", "IN_PROGRESS"):
+            self.graph.status.return_value = code
+            with self.assertRaisesRegex(RuntimeError, "повтор запрещён"):
+                digest.scheduled(self.day, self.graph)
+        self.graph.publish.assert_not_called()
+
+    def test_unresolved_previous_attempt_does_not_repeat_or_block_new_ids(self):
+        self.graph.publish.side_effect = TimeoutError
+        with self.assertRaises(RuntimeError):
+            digest.scheduled(self.day, self.graph)
+        self.now += timedelta(days=1)
+        self.post = dict(self.post, id="new")
+        self.graph.publish.side_effect = self.send
+        self.graph.request.return_value = dict(self.info(), timestamp=self.now.isoformat())
+        digest.scheduled(self.now.date(), self.graph)
+        self.assertIn("story", self.candidates.call_args.args[1])
+        self.assertEqual(self.db[digest.POSTED], ["new"])
+        self.assertIn(self.day.isoformat(), self.db[digest.STATE]["unresolved"])
+
+    def test_caption_confirmation_uses_the_edition_when_published_next_day(self):
+        digest.run(self.now, self.graph, self.day)
+        row = dict(self.info(), timestamp="2026-12-19T22:17:02Z",
+                   caption=self.db[digest.STATE]["pending"]["caption"])
+        self.graph.recent.return_value = [row]
+        self.graph.request.return_value = row
+        digest.run(self.start+timedelta(hours=4), self.graph, self.day)
+        receipt = self.db[digest.STATE]["last_digest"]
+        self.assertEqual(receipt["day"], "2026-12-19")
+        self.assertEqual(receipt["published_on"], "2026-12-20")
+        self.graph.publish.assert_not_called()
+
+    def test_delayed_cover_retries_before_the_deadline(self):
+        self.candidates.side_effect = [[], [], [self.post]]
+        digest.scheduled(self.day, self.graph)
+        self.assertEqual(self.sent, [self.start])
+        self.assertEqual(self.candidates.call_count, 3)
+
+
+class CheckpointTests(unittest.TestCase):
+    def test_two_independent_checkouts_cannot_claim_same_edition(self):
+        # Exercise real shallow Git clones and non-fast-forward protection
+        # only against a fresh on-disk repository. No credentials or networks.
+        def git(cwd, *args):
+            return subprocess.check_output(["git", *args], cwd=cwd, text=True, stderr=subprocess.PIPE).strip()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            origin, first, second = [root / name for name in ("origin", "first", "second")]
+            git(root, "init", "-q", "--bare", "--initial-branch=main", str(origin))
+            git(root, "init", "-q", "--initial-branch=main", str(first))
+            (first / digest.STATE).write_text("{}\n")
+            (first / digest.POSTED).write_text("[]\n")
+            git(first, "add", ".")
+            git(first, "-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-m", "seed")
+            git(first, "remote", "add", "origin", origin.as_uri())
+            git(first, "push", "origin", "HEAD:main")
+            git(root, "clone", "--depth=1", origin.as_uri(), str(second))
+            previous = Path.cwd()
+            try:
+                os.chdir(first)
+                (first/"other.txt").write_text("independent change\n")
+                digest.checkpoint("other", ["other.txt"])
+                os.chdir(second)
+                digest.persist({"pending": {"submission_id": "winner"}}, [])
+                os.chdir(first)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    digest.persist({"pending": {"submission_id": "stale"}}, [])
+            finally:
+                os.chdir(previous)
+            receipt = git(origin, "show", "main:" + digest.STATE)
+            self.assertIn("winner", receipt)
+            self.assertNotIn("stale", receipt)
+            self.assertEqual(git(origin, "show", "main:other.txt"), "independent change")
 
 
 class SlideCopyTests(unittest.TestCase):
