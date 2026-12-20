@@ -1,0 +1,64 @@
+name: Instagram private reply access
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/instagram-reply-access.yml"]
+
+permissions: {}
+
+jobs:
+  access:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check comment access without sending messages
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re, http.client
+          token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+          account = os.environ.get("IG_USER_ID", "").strip()
+          ver = os.environ.get("GRAPH_API_VERSION", "").strip() or "v25.0"
+          if not token or not re.fullmatch(r"[0-9]+", account) or not re.fullmatch(r"v[0-9]+\.0", ver):
+              raise SystemExit("Check Instagram account configuration")
+
+          def read(path, name):
+              # No redirects or response bodies in logs. Never output identifiers.
+              conn = http.client.HTTPSConnection("graph.instagram.com", timeout=15)
+              try:
+                  conn.request("GET", f"/{ver}/{path}", headers={"Authorization": "Bearer " + token})
+                  r = conn.getresponse()
+                  data = json.loads(r.read(65536))
+                  if r.status != 200 or not isinstance(data.get("data"), list):
+                      code = data.get("error", {}).get("code")
+                      code = code if type(code) is int else "unknown"
+                      print(f"IG check {name} HTTP {r.status} code {code}")
+                      return None
+                  return data["data"]
+              except Exception:
+                  print(f"IG check {name} unavailable")
+                  return None
+              finally:
+                  conn.close()
+
+          media = read(f"{account}/media?fields=id&limit=1", "media")
+          if not media or not re.fullmatch(r"[0-9]+", str(media[0].get("id", ""))):
+              raise SystemExit("Cannot verify managed Instagram media")
+          comments = read(f"{media[0]['id']}/comments?fields=id&limit=1", "comments")
+          print("IG check comments readable:", comments is not None)
+          grants = read("me/permissions", "permissions")
+          if grants is not None:
+              granted = {p.get("permission") for p in grants if p.get("status") == "granted"}
+              print("IG check comment grant:", "instagram_business_manage_comments" in granted)
+          apps = read(f"{account}/subscribed_apps", "subscriptions")
+          if apps is not None:
+              print("IG check comments subscription visible:",
+                    any("comments" in (a.get("subscribed_fields") or []) for a in apps))
+          if comments is None:
+              print("::warning::Instagram comment access is not confirmed. No message was sent.")
+          PY
