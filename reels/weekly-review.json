@@ -1,0 +1,44 @@
+{
+  "status": "partial",
+  "expected_per_series": {
+    "china": 1,
+    "card": 2
+  },
+  "published": {
+    "china": 1,
+    "card": 2,
+    "calculation": 0
+  },
+  "method": "Median per Reel by series; lifetime counters sampled at age 168 to under 192 hours. A missing metric or zero reach is excluded from that KPI. All three series need data to name a leader.",
+  "missing_data_reasons": [
+    "media_unavailable"
+  ],
+  "metrics": {
+    "avg_watch_time": {
+      "coverage": {
+        "china": 0,
+        "card": 0,
+        "calculation": 0
+      },
+      "leaders": []
+    },
+    "saves_per_1000_reached": {
+      "coverage": {
+        "china": 0,
+        "card": 0,
+        "calculation": 0
+      },
+      "leaders": []
+    },
+    "shares_per_1000_reached": {
+      "coverage": {
+        "china": 0,
+        "card": 0,
+        "calculation": 0
+      },
+      "leaders": []
+    }
+  },
+  "week_start": "2026-12-07",
+  "through": "2026-12-13"
+}
