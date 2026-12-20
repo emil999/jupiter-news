@@ -357,6 +357,21 @@ def candidates(now, posted):
     return [p for _, p in sorted(by_id.values(), key=lambda entry: (entry[0], entry[1]["id"]))]
 
 
+def service_invitation(posts):
+    """Offer one relevant next step for the whole edition."""
+    if not posts:
+        return ""
+    china = [bool(p.get("_china") or is_china(p)) for p in posts]
+    if all(china):
+        return ("Нужна закупка из Китая? Напишите «КИТАЙ» в комментариях. "
+                "В Jupiter подберём фабрику и рассчитаем стоимость партии до вашего склада.")
+    if any(china):
+        return ("Сколько останется с товара после закупки, доставки и расходов площадки? "
+                "Чтобы заказать расчёт в Jupiter, напишите «РАСЧЁТ» в комментариях.")
+    return ("Хотите разобрать продажи своего магазина с Jupiter? "
+            "Напишите «РАЗБОР» в комментариях. Проверим, какие расходы влияют на прибыль с выкупа.")
+
+
 def digest_caption(day, posts, details=True):
     """Keep title, context and action together. Never lead with a detached calculation."""
     header = DIGEST_PREFIX + day.strftime("%d.%m.%Y")
@@ -374,7 +389,8 @@ def digest_caption(day, posts, details=True):
             fact = "Условный пример. " + fact
         if len(posts) == 1 and not instagram_card.draft(post):
             paragraphs = list(instagram_card.paragraphs(post))
-            if china and re.search(r"t\.me/|\bбот(?:а|е|у|ом)?\b", post["text"], re.I):
+            if (day < date(2026, 12, 21) and china and
+                    re.search(r"t\.me/|\bбот(?:а|е|у|ом)?\b", post["text"], re.I)):
                 paragraphs.append(CHINA_CTA)
             full = "\n\n".join(paragraphs)
             if full and len("\n\n".join([header, heading, full, blocks[-1][2]])) <= 2200:
@@ -382,7 +398,15 @@ def digest_caption(day, posts, details=True):
         choices.append((fact, slide.action))
 
     def formatted():
-        return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks])
+        return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks]) + invitation
+
+    # An invitation must never displace a slide or its source. Preserve existing
+    # captions for previous editions, including pending overnight recoveries.
+    invitation = ""
+    if details and day >= date(2026, 12, 21) and posts:
+        footer = "\n\n" + service_invitation(posts)
+        if len(formatted()) + len(footer) <= 2200:
+            invitation = footer
 
     # Reserve room for every title and source, then complete facts before any actions.
     for field in range(2):

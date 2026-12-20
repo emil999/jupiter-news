@@ -439,6 +439,37 @@ class SlideCopyTests(unittest.TestCase):
         self.assertIn("30 ₽", slide.fact)
         self.assertNotIn("боте", slide.fact)
 
+    def test_one_invitation_matches_the_whole_edition(self):
+        day = date(2026, 12, 21)
+        news = dict(self.post, instagram=self.card)
+        china = dict(news, id="2026-12-21-china-bag", source="Jupiter Agency")
+        for posts, word in (([news], "РАЗБОР"), ([china, china], "КИТАЙ"),
+                            ([news, china], "РАСЧЁТ"), ([china, news], "РАСЧЁТ")):
+            caption = digest.digest_caption(day, posts)
+            self.assertEqual(caption.count("в комментариях"), 1)
+            self.assertIn(f"«{word}»", caption)
+            self.assertEqual(caption.count(self.card["action"]), len(posts))
+            self.assertEqual(caption.count("Источник · "), len(posts))
+            self.assertNotIn("в комментариях", digest.digest_caption(day, posts, details=False))
+            self.assertNotIn("в комментариях", digest.digest_caption(self.day, posts))
+        old = dict(china, text="Проверьте шов.\n\nОставьте заявку в боте.")
+        old.pop("instagram")
+        caption = digest.digest_caption(day, [old])
+        self.assertIn("«КИТАЙ»", caption)
+        self.assertNotIn("«+»", caption)
+        self.assertNotIn("боте", caption)
+
+    def test_invitation_never_excludes_a_source_or_overruns_limit(self):
+        day = date(2026, 12, 21)
+        post = dict(self.post, instagram=self.card, source="длинный источник " * 7)
+        caption = digest.digest_caption(day, [post] * 10)
+        self.assertLessEqual(len(caption), 2200)
+        self.assertEqual(caption.count("Источник · "), 10)
+        self.assertEqual(caption.count("«РАЗБОР»"), 1)
+        bare = digest.digest_caption(day, [post], details=False)
+        post["source"] += "ю" * (2200 - len(bare) - 1)
+        self.assertEqual(digest.digest_caption(day, [post]), digest.digest_caption(day, [post], details=False))
+
     def test_no_fallback_without_telegram_match(self):
         with (patch.object(digest, "cover", return_value=None),
               patch.object(digest, "public_feed", return_value=[]),
