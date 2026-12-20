@@ -46,9 +46,14 @@ jobs:
               finally:
                   conn.close()
 
-          media = read(f"{account}/media?fields=id&limit=1", "media")
+          media = read(f"{account}/media?fields=id,username&limit=1", "media")
           if not media or not re.fullmatch(r"[0-9]+", str(media[0].get("id", ""))):
               raise SystemExit("Cannot verify managed Instagram media")
+          # Compare the public handle confirmed in Business Suite. Do not log account data.
+          owner_ok = (media[0].get("username") or "").lower() == "jupiteragency.ru"
+          print("IG check Jupiter profile matches:", owner_ok)
+          if not owner_ok:
+              raise SystemExit("Check the connected Instagram profile before sending")
           fields = "id,text,timestamp,from,username,hidden,parent_id"
           comments = read(f"{media[0]['id']}/comments?fields={fields}&limit=1", "comments")
           print("IG check comments readable:", comments is not None)
@@ -63,6 +68,8 @@ jobs:
               print("IG check nested comments:", all("comments" in m or m.get("comments_count") == 0 for m in expanded))
           apps = read(f"{account}/subscribed_apps", "subscriptions")
           if apps is not None:
+              print("IG check any subscription:", bool(apps))
+              print("IG check fields readable:", all(isinstance(a.get("subscribed_fields"), list) for a in apps))
               print("IG check comments subscription visible:",
                     any("comments" in (a.get("subscribed_fields") or []) for a in apps))
           if comments is None:
