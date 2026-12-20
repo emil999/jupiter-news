@@ -17,6 +17,7 @@ REPO = "emil999/jupiter-news"
 STATE = "instagram/reply_windows.json"
 REPLIES = ROOT / "instagram/private_replies.json"
 META = "graph.instagram.com"
+HANDLE = "jupiteragency.ru"
 UTC = dt.timezone.utc
 WORD = r"[А-ЯЁа-яё]{3,24}"
 CTA = re.compile(r"(?<!\w)напишите\s+«(" + WORD + r")»\s+в\s+комментариях\b", re.I)
@@ -30,6 +31,10 @@ FALLBACK = ("Здравствуйте! Это Jupiter Agency. Вы остави�
 
 class Stop(Exception):
     """Only fixed messages, numeric error codes and aggregate counts can go to public logs."""
+
+
+class TemporaryReadError(Stop):
+    """Only an idempotent read can be retried after a network or server error."""
 
 
 def ident(value):
@@ -96,7 +101,18 @@ def templates():
 
 
 def request(host, token, method, path, body=None):
-    """Use only the two fixed hosts. No redirects, retries, raw URLs or API error bodies in logs."""
+    """Never replay a write, including a private reply with an unknown outcome."""
+    try:
+        return _request(host, token, method, path, body)
+    except TemporaryReadError:
+        if method != "GET":
+            raise
+        time.sleep(2)
+        return _request(host, token, method, path, body)
+
+
+def _request(host, token, method, path, body):
+    """Use only the two fixed hosts. No redirects, raw URLs or API error bodies in logs."""
     if host not in {META, "api.github.com"} or not token or not path.startswith("/"):
         raise Stop("Missing connection settings")
     conn = http.client.HTTPSConnection(host, timeout=18)
@@ -106,6 +122,8 @@ def request(host, token, method, path, body=None):
                    "Content-Type": "application/json", "Accept": "application/json"}
         conn.request(method, path, data, headers)
         res = conn.getresponse()
+        if method == "GET" and 500 <= res.status < 600:
+            raise TemporaryReadError(f"{host} GET HTTP {res.status}")
         doc = json.loads(res.read(4000000))
         if not isinstance(doc, dict):
             raise Stop(f"{host} {method} unexpected response")
@@ -115,8 +133,11 @@ def request(host, token, method, path, body=None):
             detail = f" code {code}" if type(code) is int else ""
             raise Stop(f"{host} {method} HTTP {res.status}{detail}")
         return doc
-    except (OSError, ValueError, http.client.HTTPException):
-        raise Stop(f"{host} {method} result unconfirmed") from None
+    except (OSError, http.client.HTTPException):
+        error = TemporaryReadError if method == "GET" else Stop
+        raise error(f"{host} {method} result unconfirmed") from None
+    except ValueError:
+        raise Stop(f"{host} {method} unexpected response") from None
     finally:
         conn.close()
 
@@ -154,10 +175,10 @@ class Instagram:
             raise Stop("Incomplete Instagram pagination")
         return after
 
-    def media(self, start):
+    def media(self, start, quick=False):
         cursor = None
         for _ in range(20):
-            page = self.get(self.account + "/media", MEDIA_FIELDS, 25, cursor)
+            page = self.get(self.account + "/media", MEDIA_FIELDS, 4 if quick else 25, cursor)
             rows = self.rows(page)
             if not rows and not cursor:
                 raise Stop("No account media available")
@@ -179,7 +200,8 @@ class Instagram:
             # The edge is newest first. Only retrieve history for a new comment.
             if rows and all(instant(c.get("timestamp")) <= boundary for c in rows):
                 return
-            if not self.after(nested) and len(rows) >= media.get("comments_count", len(rows)):
+            if (not (nested.get("paging") or {}).get("next")
+                    and len(rows) >= media.get("comments_count", len(rows))):
                 yield from rows
                 return
             # Expanded lists may have a different cursor format. Read the edge from its start.
@@ -270,7 +292,7 @@ def choose(ig, media, word, start, boundary, end):
     return [cid for created, cid in sorted(first.values()) if created > floor]
 
 
-def poll(ig, state, now, live=False):
+def poll(ig, state, now, live=False, recent_since=None):
     replies = templates()
     end = now.astimezone(UTC).replace(microsecond=0) - dt.timedelta(seconds=3)
     if live and not state.value["enabled"]:
@@ -281,16 +303,22 @@ def poll(ig, state, now, live=False):
         return
     matched = sent = invitations = 0
     failed = []
-    fresh = False
+    latest = None
     visited = set()
-    for media in ig.media(state.start):
+    since = state.start if recent_since is None else max(recent_since, state.start)
+    for media in ig.media(since, quick=recent_since is not None):
         mid = ident(media.get("id"))
         word = invitation(media)
         if not mid or not word or mid in visited:
             continue
+        if (media.get("username") or "").casefold() != HANDLE:
+            raise Stop("Unexpected profile on a keyword post. Check the linked Instagram account")
+        published = instant(media["timestamp"])
+        if not since <= published <= now:
+            continue
         visited.add(mid)
         invitations += 1
-        fresh |= now - dt.timedelta(minutes=5) <= instant(media["timestamp"]) <= now
+        latest = max(latest, published) if latest is not None else published
         through = state.boundary(mid)
         if through >= end:
             continue
@@ -319,29 +347,70 @@ def poll(ig, state, now, live=False):
           f"posts={invitations} eligible={matched} confirmed={sent}")
     if failed:
         raise Stop(" | ".join(sorted(set(failed))))
-    return fresh
+    return latest
+
+
+def utc_now():
+    return dt.datetime.now(UTC)
+
+
+def interval(published, now):
+    """Seconds between reads, anchored to Instagram's timestamp, not job start."""
+    if published is None:
+        return 0
+    age = (now - published).total_seconds()
+    if not 0 <= age < 3600:
+        return 0
+    if age < 600:
+        return 15
+    if age < 1800:
+        return 30
+    return 60
 
 
 def run(live, event):
     ig = Instagram()
     state = Windows.load()
-    recent = poll(ig, state, dt.datetime.now(UTC), live)
+    started = utc_now()
+    published = poll(ig, state, started, live)
     if not live or not state.value["enabled"]:
         return
-    # Short burst only for the first viewers of a confirmed new post. A webhook
-    # gets one extra read in case the comment was not indexed at the first one.
-    if event == "workflow_run" and recent:
-        count = 8
-    elif event == "workflow_dispatch":
-        count = 1
-    else:
-        return
-    for _ in range(count):
+
+    # Publisher completion may precede visibility in the media edge. One
+    # additional read is also useful for manually requested checks.
+    if not interval(published, started) and event in {"workflow_run", "workflow_dispatch"}:
         time.sleep(15)
         state = Windows.load()
         if not state.value["enabled"]:
+            return
+        started = utc_now()
+        published = poll(ig, state, started, live)
+
+    if not interval(published, started):
+        return
+    deadline = published + dt.timedelta(hours=1)
+    next_full = started + dt.timedelta(minutes=5)
+    tick = started
+    # One writer. A delayed or repeated job can use only the remaining time.
+    # Limit scans to the recent window between periodic full checks.
+    for _ in range(112):
+        period = interval(published, tick)
+        if not period:
             break
-        poll(ig, state, dt.datetime.now(UTC), live)
+        due = min(deadline, next_full, tick + dt.timedelta(seconds=period))
+        lag = (due - utc_now()).total_seconds()
+        if lag > 0:
+            time.sleep(lag)
+        state = Windows.load()
+        if not state.value["enabled"]:
+            print("Private replies paused")
+            break
+        tick = utc_now()
+        full = tick >= next_full or tick >= deadline
+        if full:
+            next_full = tick + dt.timedelta(minutes=5)
+        recent_since = None if full else tick - dt.timedelta(hours=1)
+        poll(ig, state, tick, live, recent_since=recent_since)
 
 
 def main():

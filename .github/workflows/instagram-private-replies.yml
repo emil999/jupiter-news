@@ -17,7 +17,8 @@ on:
         default: check
         options: [check, poll]
   schedule:
-    - cron: "2-57/5 * * * *"
+    # Offset from the busy top of the hour. Publisher completion also starts a check.
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_run:
     workflows: ["Instagram Reels", "Instagram daily digest"]
     branches: [main]
@@ -27,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jupiter-instagram-private-replies
+  group: jupiter-instagram-private-replies${{ (github.event_name == 'push' || inputs.mode == 'check') && '-check' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -66,7 +67,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 68
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -85,4 +86,4 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
           IG_REPLY_MODE: live
-        run: python3 -I scripts/instagram_private_replies.py --poll
+        run: python3 -I -u scripts/instagram_private_replies.py --poll
