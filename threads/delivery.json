@@ -446,11 +446,14 @@
  },
  "2026-12-20-18-chto-hranite-v-ofise": {
   "publish_at": "2026-12-20 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18226573771343513"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000723344903919",
   "fingerprint": "d5fda7eaa3256cbb1b94d5c23b354127cfbeab955137043b54c66c58dc406283",
-  "updated_at": "2026-12-20T18:02:47.059428+03:00"
+  "updated_at": "2026-12-20T18:02:51.881107+03:00",
+  "published_at": "2026-12-20T18:02:51.881107+03:00"
  }
 }
