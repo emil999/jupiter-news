@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 import unicodedata
 import urllib.parse
 
@@ -168,13 +169,16 @@ class Instagram:
                 return
         raise Stop("Media page limit reached. Review polling coverage")
 
-    def comments(self, media, floor):
+    def comments(self, media, floor, boundary):
         nested = media.get("comments")
         if nested is None and media.get("comments_count") == 0:
             return
         edge = ident(media["id"]) + "/comments"
         if nested is not None:
             rows = self.rows(nested)
+            # The edge is newest first. Only retrieve history for a new comment.
+            if rows and all(instant(c.get("timestamp")) <= boundary for c in rows):
+                return
             if not self.after(nested) and len(rows) >= media.get("comments_count", len(rows)):
                 yield from rows
                 return
@@ -242,7 +246,7 @@ def choose(ig, media, word, start, boundary, end):
         raise Stop("Cannot identify the media owner")
     first = {}
     seen = set()
-    for c in ig.comments(media, start):
+    for c in ig.comments(media, start, boundary):
         if (c.get("hidden") or c.get("parent_id") or
                 single_word(c.get("text")) != fold(word)):
             continue
@@ -277,6 +281,7 @@ def poll(ig, state, now, live=False):
         return
     matched = sent = invitations = 0
     failed = []
+    fresh = False
     visited = set()
     for media in ig.media(state.start):
         mid = ident(media.get("id"))
@@ -285,6 +290,7 @@ def poll(ig, state, now, live=False):
             continue
         visited.add(mid)
         invitations += 1
+        fresh |= now - dt.timedelta(minutes=5) <= instant(media["timestamp"]) <= now
         through = state.boundary(mid)
         if through >= end:
             continue
@@ -313,6 +319,29 @@ def poll(ig, state, now, live=False):
           f"posts={invitations} eligible={matched} confirmed={sent}")
     if failed:
         raise Stop(" | ".join(sorted(set(failed))))
+    return fresh
+
+
+def run(live, event):
+    ig = Instagram()
+    state = Windows.load()
+    recent = poll(ig, state, dt.datetime.now(UTC), live)
+    if not live or not state.value["enabled"]:
+        return
+    # Short burst only for the first viewers of a confirmed new post. A webhook
+    # gets one extra read in case the comment was not indexed at the first one.
+    if event == "workflow_run" and recent:
+        count = 8
+    elif event == "workflow_dispatch":
+        count = 1
+    else:
+        return
+    for _ in range(count):
+        time.sleep(15)
+        state = Windows.load()
+        if not state.value["enabled"]:
+            break
+        poll(ig, state, dt.datetime.now(UTC), live)
 
 
 def main():
@@ -324,8 +353,7 @@ def main():
                 or os.getenv("GITHUB_EVENT_NAME") not in {"schedule", "workflow_dispatch", "workflow_run"}
                 or os.getenv("IG_REPLY_MODE") != "live"):
             raise Stop("Live responses require the authorized workflow")
-    state = Windows.load()
-    poll(Instagram(), state, dt.datetime.now(UTC), args.poll)
+    run(args.poll, os.getenv("GITHUB_EVENT_NAME"))
 
 
 if __name__ == "__main__":

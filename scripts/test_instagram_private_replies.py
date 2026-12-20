@@ -160,10 +160,37 @@ class Replies(unittest.TestCase):
         ig = dm.Instagram()
         page = {"data":[comment()], "paging":{"next":"https://invalid.example", "cursors":{"after":"safe"}}}
         self.api.side_effect = [page, {"data":[comment("201","111")]}]
-        rows = list(ig.comments(media(comments=page), dm.instant(START)))
+        rows = list(ig.comments(media(comments=page), dm.instant(START), dm.instant(START)))
         self.assertEqual(len(rows), 2)
         self.assertNotIn("invalid.example", str(self.api.call_args_list))
         self.assertIn("after=safe", self.api.call_args.args[-1])
+
+    def test_historical_page_skips_no_longer_needed_calls(self):
+        ig = dm.Instagram()
+        page = {"data":[comment()], "paging":{"next":"next", "cursors":{"after":"safe"}}}
+        rows = list(ig.comments(media(comments=page), dm.instant(START), NOW))
+        self.assertEqual(rows, [])
+        self.api.assert_not_called()
+
+    def test_burst_never_sends_from_check_and_stops_on_pause(self):
+        off = state()
+        off.value["enabled"] = False
+        with patch.object(dm.Windows, "load", side_effect=[state(),state(),off]), \
+              patch.object(dm.time, "sleep") as pause, patch.object(dm, "poll", return_value=True) as check:
+            dm.run(False, "workflow_run")
+            pause.assert_not_called()
+            dm.run(True, "workflow_run")
+            pause.assert_called_once_with(15)
+            self.assertEqual(check.call_count, 2)
+
+    def test_wakeup_gets_one_extra_read(self):
+        with patch.object(dm.Windows, "load", return_value=state()), \
+              patch.object(dm.time, "sleep") as pause, patch.object(dm, "poll", return_value=False) as check:
+            dm.run(True, "schedule")
+            pause.assert_not_called()
+            dm.run(True, "workflow_dispatch")
+            pause.assert_called_once_with(15)
+            self.assertEqual(check.call_count, 3)
 
     def test_caption_from_owned_media(self):
         ig = dm.Instagram()
