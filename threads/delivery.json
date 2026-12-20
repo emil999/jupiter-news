@@ -410,11 +410,14 @@
  },
  "2026-12-20-09-foto-iznanki": {
   "publish_at": "2026-12-20 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18364379392220136"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000642662903919",
   "fingerprint": "a473c9be30d962146541124d7c751ae8291579d1ab9b012d9be4b49c097738fc",
-  "updated_at": "2026-12-20T09:02:46.205316+03:00"
+  "updated_at": "2026-12-20T09:02:50.602410+03:00",
+  "published_at": "2026-12-20T09:02:50.602410+03:00"
  }
 }
