@@ -422,11 +422,14 @@
  },
  "2026-12-20-12-tretiy-razmer": {
   "publish_at": "2026-12-20 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18135234655829331"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000665426903919",
   "fingerprint": "6edbba3308f0a3295197b6aa160c111f92df57a825b4ea2b1ef2f2b6d5b81495",
-  "updated_at": "2026-12-20T12:02:47.498491+03:00"
+  "updated_at": "2026-12-20T12:02:52.376555+03:00",
+  "published_at": "2026-12-20T12:02:52.376555+03:00"
  }
 }
