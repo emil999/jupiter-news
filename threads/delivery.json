@@ -431,5 +431,14 @@
   "fingerprint": "6edbba3308f0a3295197b6aa160c111f92df57a825b4ea2b1ef2f2b6d5b81495",
   "updated_at": "2026-12-20T12:02:52.376555+03:00",
   "published_at": "2026-12-20T12:02:52.376555+03:00"
+ },
+ "2026-12-20-15-instrukciya-po-qr": {
+  "publish_at": "2026-12-20 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000690452903919",
+  "fingerprint": "5fb42d13934802e74d81a72d204318171bfbf8f77271472d8854b005327dc040",
+  "updated_at": "2026-12-20T15:02:45.196652+03:00"
  }
 }
