@@ -443,5 +443,14 @@
   "fingerprint": "5fb42d13934802e74d81a72d204318171bfbf8f77271472d8854b005327dc040",
   "updated_at": "2026-12-20T15:02:49.809461+03:00",
   "published_at": "2026-12-20T15:02:49.809461+03:00"
+ },
+ "2026-12-20-18-chto-hranite-v-ofise": {
+  "publish_at": "2026-12-20 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000723344903919",
+  "fingerprint": "d5fda7eaa3256cbb1b94d5c23b354127cfbeab955137043b54c66c58dc406283",
+  "updated_at": "2026-12-20T18:02:47.059428+03:00"
  }
 }
