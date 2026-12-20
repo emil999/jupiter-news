@@ -205,5 +205,103 @@
     "sha256": "470e27265a2233b2e9cac4c424e145067b493551c2dfdd86480d87414fe02beb",
     "duration": 55,
     "reviewed_lines": 11
+  },
+  "ozon-region-komplekt-v3": {
+    "publish_on": "2026-12-21",
+    "script_sha256": "37fa5d2182517dd3e18ad235c7b6fb73d6692321037a181e14ab400a4b13d94a",
+    "sha256": "40779bad042a2fe287f161a9dc68650bd7238ce4c18544ac67ba5c3fc87f75b8",
+    "duration": 30,
+    "reviewed_lines": 10
+  },
+  "kitay-bloknot-zapas-v3": {
+    "publish_on": "2026-12-22",
+    "script_sha256": "c56c04b1b2bfff6ece69dce902dd60c6328a099906f165d2a5d697736d78f163",
+    "sha256": "d2705f6a1ef093430b7288b37a6985855d5bf893b662b0bf6926d87df4e4d259",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "kartochka-chehol-vozvraty-v3": {
+    "publish_on": "2026-12-23",
+    "script_sha256": "718931923dd25eebb543feb3f6f11d8ec9973f9fa719f7f07b3f543bbdc19d43",
+    "sha256": "02c00b5a9308d72ab28c29bd2955246145ddeee1385e1d2d9bb75cfadc97cf3a",
+    "duration": 30,
+    "reviewed_lines": 10
+  },
+  "aktsiya-tsena-rost-vykupov-v3": {
+    "publish_on": "2026-12-24",
+    "script_sha256": "364c06d1b2065090148a9cb9f1f0f6dc7a1fdddc374cdda86493848f7d0ee726",
+    "sha256": "0a9c4d00213a07de3fd17bc1fdd109a78e8c85832f22b45a7f093e5f715e45ee",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "kitay-korobka-kubatura-v3": {
+    "publish_on": "2026-12-25",
+    "script_sha256": "4a6966a68fd29d1ed0c6fdc56a5bd93567553af66ad94cb003e6a4fe089796d1",
+    "sha256": "cb243c0a3d85fb5fac4faba721148bf17fb64afd38e0411de77c021ed7c52c9e",
+    "duration": 30,
+    "reviewed_lines": 10
+  },
+  "sumka-noutbuk-proem-v3": {
+    "publish_on": "2026-12-26",
+    "script_sha256": "dd768a473eb8b09db09afe850e221961c9fe3d64d9ea57cb0b75a7ae0d2acadd",
+    "sha256": "5b3c2daff00daf01fa27758cad96b50f36745569a43db1cf781732d00cce6b68",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "wb-ostatki-dvoinaya-zakupka-v3": {
+    "publish_on": "2026-12-27",
+    "script_sha256": "775452523d31ed7662d0a05ac28d83d8670f95b9eec82533a8fc09beeff47683",
+    "sha256": "aff71f0ebd9196fe45a31e5bdaff5c0342ba5723572084fbf1385829f2be4a43",
+    "duration": 30,
+    "reviewed_lines": 10
+  },
+  "hudi-klik-po-vykupam-v3": {
+    "publish_on": "2026-12-28",
+    "script_sha256": "b12c1b333d8b981167b08532aab0d772434291c90aa0fe5f54e3db48d9416d4b",
+    "sha256": "278e9f760cb19464276e8c17cb470ef3c5437a47764502b11ec6094418f2ed5f",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "kitay-shopery-dve-fabriki-v3": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "b49fad505789aae966469620878d04e64d6c2a50a5ce9fcf7eca5f9e2094573e",
+    "sha256": "537e6d53a3332adba7ae86cf85f0385fb2a83d8771c14fbb63aaeaaf465c86cc",
+    "duration": 30,
+    "reviewed_lines": 10
+  },
+  "para-kruzhek-snimok-nabora-v3": {
+    "publish_on": "2026-12-30",
+    "script_sha256": "da442c4620cd89e8e1015c078a549133ed87e0e0d5122ddda4a9304dc97b0868",
+    "sha256": "198074c2d4e6cea61330bb717ac9cc48a879cc1c15a09657ece6be6a0679f5e4",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "ozon-vyplata-yanvar-rezerv-v3": {
+    "publish_on": "2026-12-31",
+    "script_sha256": "2cb4af5f4dabd6d314e0347a5680cf2f0e059b8216ccfed45cbf4b85f1af95eb",
+    "sha256": "a79c08bb37074ec3af66e8b23ddc7cd4a3480e16ae9e1bc9f48c7f44dfdb0ce7",
+    "duration": 30,
+    "reviewed_lines": 9
+  },
+  "kitay-chehly-zachet-obraztsa-v3": {
+    "publish_on": "2027-01-01",
+    "script_sha256": "fb637656ff5cf419302afa8526f887a1e2d2454d386f576490335de42c30ffee",
+    "sha256": "0b0502365b25d49fcd33c64fc2bc2144ffb03400ac3bedaad1ec524384675fdf",
+    "duration": 55,
+    "reviewed_lines": 12
+  },
+  "bloknot-vopros-o-vysote-v3": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "8bdc80ac5bb4a0b2c5a4563230a27c9419f298ceaafcb980995e831f4a127f9e",
+    "sha256": "b99b894f27108114a7d35b435827412244044568c12c03ede5d45affd8792278",
+    "duration": 30,
+    "reviewed_lines": 9
+  },
+  "divan-krovat-zapros-bez-vykupov-v3": {
+    "publish_on": "2027-01-03",
+    "script_sha256": "fbf0020209b83d2839e0533469d376a378d15ceeda3438f9a5d40de6c3c86d78",
+    "sha256": "c7a58945a2f022b871062e35939e4158a1844dc38c3717173c42a997bfa9a7a1",
+    "duration": 55,
+    "reviewed_lines": 12
   }
 }

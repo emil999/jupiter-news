@@ -56,3 +56,14 @@
 .view-result .answer b:after{content:"";display:block;height:7px;border-radius:4px;
  background:currentColor;opacity:.65;transform:scaleX(var(--underline,0));transform-origin:left}
 .study .task,.study .sum,.study .metric{font-variant-numeric:tabular-nums}
+
+/* На обложке оставляем предмет целиком рядом с ценником. */
+.view-cover .studio .object{width:53%;left:0;transform:rotate(-5deg)}
+.view-cover .ticket{right:4%;max-width:48%;font-size:36px;padding:24px;text-wrap:balance}
+.view-cover .ticket b{font-size:58px}
+.view-cover .studio.mugs .object{width:54%;left:1%}
+.view-detail .studio.book .object{top:0;height:85%}
+.china .view-pair .tile .trace{display:none}
+.view-detail .studio:is(.case,.tote,.box,.hoodie,.sofa) .object{top:4%;height:84%;left:18%;width:68%}
+.view-cover .studio.hoodie .object{width:49%;left:4%}
+.calculation .view-pair .tile .trace{display:none}

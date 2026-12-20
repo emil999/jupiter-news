@@ -146,7 +146,7 @@ def study_html(s, index, t0, t1, count=6):
     txt = lambda key: esc(s[key])
     def draw(n):
         art = s.get("before_art", s["art"]) if not n and view == "pair" else s["art"]
-        return product(art, f"p{index}{int(n)}", bool(n))
+        return product(art, f"p{index}{int(n)}", bool(n) and s.get("mark", True))
     if view in ("cover", "detail"):
         body = f"""<div class="studio {esc(s['art'])}">{draw(view == 'detail' and s['art'] == 'thermos')}
             <div class="ticket"><div>{txt('label')}</div><b>{txt('price')}</b></div></div>"""
