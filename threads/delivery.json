@@ -458,11 +458,14 @@
  },
  "2026-12-20-21-ugly-v-korobe": {
   "publish_at": "2026-12-20 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18506154847109185"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18000759980903919",
   "fingerprint": "867cb352dd94dca53000b8729fc2e92214990d94e2cbf1f1bd1dbd10e993b829",
-  "updated_at": "2026-12-20T21:02:38.695955+03:00"
+  "updated_at": "2026-12-20T21:02:43.006260+03:00",
+  "published_at": "2026-12-20T21:02:43.006260+03:00"
  }
 }
