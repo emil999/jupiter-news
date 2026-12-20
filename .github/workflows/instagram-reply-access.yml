@@ -49,12 +49,18 @@ jobs:
           media = read(f"{account}/media?fields=id&limit=1", "media")
           if not media or not re.fullmatch(r"[0-9]+", str(media[0].get("id", ""))):
               raise SystemExit("Cannot verify managed Instagram media")
-          comments = read(f"{media[0]['id']}/comments?fields=id&limit=1", "comments")
+          fields = "id,text,timestamp,from,username,hidden,parent_id"
+          comments = read(f"{media[0]['id']}/comments?fields={fields}&limit=1", "comments")
           print("IG check comments readable:", comments is not None)
-          grants = read("me/permissions", "permissions")
-          if grants is not None:
-              granted = {p.get("permission") for p in grants if p.get("status") == "granted"}
-              print("IG check comment grant:", "instagram_business_manage_comments" in granted)
+          from urllib.parse import urlencode
+          expanded = read(f"{account}/media?" + urlencode({
+              "fields": "id,caption,username,timestamp,media_type,media_product_type,comments_count,comments.limit(5){" + fields + "}",
+              "limit": 4,
+          }), "expanded")
+          if expanded:
+              needed = {"id", "timestamp", "username", "media_type", "media_product_type"}
+              print("IG check media fields:", all(needed.issubset(m) for m in expanded))
+              print("IG check nested comments:", all("comments" in m or m.get("comments_count") == 0 for m in expanded))
           apps = read(f"{account}/subscribed_apps", "subscriptions")
           if apps is not None:
               print("IG check comments subscription visible:",
