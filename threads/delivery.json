@@ -496,11 +496,14 @@
  },
  "2026-12-21-15-obem-konteynera": {
   "publish_at": "2026-12-21 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18082802852736027"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000881786903919",
   "fingerprint": "cfc0d441e16c6157a37226dfcf07094466dbce96618e155f0d013b1c284b041a",
-  "updated_at": "2026-12-21T15:02:47.967848+03:00"
+  "updated_at": "2026-12-21T15:02:53.802728+03:00",
+  "published_at": "2026-12-21T15:02:53.802728+03:00"
  }
 }
