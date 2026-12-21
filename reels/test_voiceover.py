@@ -7,7 +7,7 @@ from unittest.mock import patch
 import numpy as np
 
 from check_voice import VOICE_SAMPLES, voice_similarity
-from voiceover import RATE, STRESSED_WORDS, render_voiceover, spoken_form
+from voiceover import RATE, STRESSED_WORDS, render_voiceover, spoken_form, validate_voiceover
 
 
 class VoiceTest(unittest.TestCase):
@@ -30,16 +30,27 @@ class VoiceTest(unittest.TestCase):
             self.assertEqual(word.count("\u0301"), 1)
             self.assertEqual(spoken_form(word.replace("\u0301", "")), word)
 
+    def test_choose_imperative_or_future_before_synthesis(self):
+        for text in ("Попроси́те счёт.", "Если вы попро́сите счёт, его пришлют.",
+                     "Запроси́те смету.", "Когда запро́сите смету?", "Переспросите ещё раз."):
+            with self.subTest(text=text):
+                validate_voiceover({"id": "test", "voiceover": [{"at": 0.1, "text": text}]}, 5)
+                self.assertEqual(spoken_form(text), text)
+        for text in ("Попросите счёт.", "До оплаты ПОПРОСИТЕ счёт.", "Запросите обе цены.",
+                     "По́просите.", "Попро́си́те."):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "фраза 1.*ударение"):
+                validate_voiceover({"id": "test", "voiceover": [{"at": 0.1, "text": text}]}, 5)
+
     def test_subtitles_keep_spelling_and_amounts(self):
         script = {"id": "test", "voiceover": [
-            {"at": 0.1, "text": "В а́кте двести."},
+            {"at": 0.1, "text": "Попроси́те счёт. В а́кте двести."},
             {"at": 1.5, "text": "Пятьдесят рублей.", "caption": "50 ₽."},
         ]}
         with patch("voiceover.load_voice") as load, tempfile.TemporaryDirectory() as tmp:
             load.return_value.speak.return_value = np.ones(RATE // 2, dtype=np.float32)
             _, subtitles = render_voiceover(script, 4, Path(tmp))
             text = subtitles.read_text(encoding="utf-8")
-        self.assertIn("В акте двести.", text)
+        self.assertIn("Попросите счёт. В акте двести.", text)
         self.assertIn("50 ₽.", text)
         self.assertNotIn("\u0301", text)
         self.assertNotIn("пидеся", text.lower())

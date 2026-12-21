@@ -407,5 +407,69 @@
     "duration": 55,
     "reviewed_lines": 12,
     "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
+  },
+  "kitay-bloknot-zapas-v5": {
+    "publish_on": "2026-12-22",
+    "script_sha256": "71e7078f275d436a5ff5d0be23e94a60eba9d6df0df7f39d3808255eabdbb22c",
+    "sha256": "cf3551b29d7033bf984a0cc59d92d105d0eb9d258055a6a49619225c54beceef",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "0343d962f3fa606128499f7174470bf97eed5c9a09b4a06ef265bc89b56409ad"
+  },
+  "aktsiya-tsena-rost-vykupov-v5": {
+    "publish_on": "2026-12-24",
+    "script_sha256": "f0eee6f6709596079d1cbb273b3060c8d899e45f4ff9bbcb8522e347bd05074c",
+    "sha256": "c8e69826122176923a936c07dea710d031488f085ccd3da71f552961161fe54a",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "4ff29db0ecf7699eda7c43bb9cd91a7da37bb8a14072c778b9c4703fa5f0fa06"
+  },
+  "kitay-korobka-kubatura-v5": {
+    "publish_on": "2026-12-25",
+    "script_sha256": "dcf09a9fb13d760adabb77b3366a642bd8ea2de89909c42d7dcee79683325d51",
+    "sha256": "20b86d9777301165407a9d3189a35efbb85b00da4e413700f3d0c79cf47c6516",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "a3a56281bddcc06f31b84b398aeb87c77ca2cbef06439add2dd46a57f8542136"
+  },
+  "kitay-shopery-dve-fabriki-v5": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "414d2fc7f7f94fa7dd6b85ac2b2759d260a85030a41f1b03dafbd90e3ae32571",
+    "sha256": "e6b2d50b18ce712027102da61e44c6250a28cdaf51bfc4cedc2aba9e4b2f759c",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "8c6fb8173de576398223ac47bd8ffc722c6f225ee8955ff786f3a896e6a15992"
+  },
+  "para-kruzhek-snimok-nabora-v5": {
+    "publish_on": "2026-12-30",
+    "script_sha256": "a4e74d8647977e694b88d443d4aaab5effba1796cb03746186cf692dbc26de50",
+    "sha256": "0a31f0f1ccb6d5e157fdfb202f6e650d923b987f869404d4e85f8aa2f2667f78",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "1095be8ba1a4ab206ade1b87d8c5cadc5c02e88bc24216428e89ddda27c76fbe"
+  },
+  "kitay-chehly-zachet-obraztsa-v5": {
+    "publish_on": "2027-01-01",
+    "script_sha256": "5d88e5eb3e91a40fc721c05002374c102cd8bcb6f0c41c7c1f3e6717d45e0322",
+    "sha256": "391ee7b04fa52a75448ca9814225ee6c3f00a64db09cfc2a9a130e4ebd3cac88",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "d10246f4e4360bc716087b92205542b445dbfa4faa06276eefbb7aa07fa13921"
+  },
+  "bloknot-vopros-o-vysote-v5": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "f5d86f92706e97549b20c713f463ff2baf5e3aa79538720bdb6441b382866830",
+    "sha256": "862916e55e8af8be6d584f402bc10644ce0b960c40442f56a6a988b621e320b1",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "b074c49de7c112b662195d1c428181358d35c9328f43c1eb91dd95f7a6d182d5"
+  },
+  "divan-krovat-zapros-bez-vykupov-v5": {
+    "publish_on": "2027-01-03",
+    "script_sha256": "f6afb23a20378aec0c6ecc003763f6ac62e436c92e5d0d98fbeb122eb87f0182",
+    "sha256": "4bee98f69fcabd9183f0ee4d92a93c9639e8f307c1f81495746920bf278ca270",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
   }
 }

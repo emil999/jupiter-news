@@ -46,6 +46,11 @@ def validate_voiceover(script, duration):
                 raise ValueError(f"{prefix}: требуется непустое поле {field}")
         if any(c.isdigit() or c in "₽%$€№×÷<>/" for c in cue["text"]):
             raise ValueError(f"{prefix}: произнесите числа и знаки словами, цифры оставьте в caption")
+        for word in RUSSIAN_WORD.findall(unicodedata.normalize("NFC", cue["text"]).lower()):
+            variants = REQUEST_STRESS.get(word.replace(ACUTE, ""))
+            if variants and word not in variants:
+                raise ValueError(f"{prefix}: уточните ударение в «{word}». "
+                                 f"Для просьбы «{variants[0]}», для будущего времени «{variants[1]}»")
         if type(cue.get("seed", 23)) is not int or cue.get("seed", 23) < 0:
             raise ValueError(f"{prefix}: seed должен быть целым неотрицательным числом")
         previous = at
@@ -56,6 +61,11 @@ def validate_voiceover(script, duration):
 # Для омографов с разными ударениями подсказку ставим в конкретной реплике.
 ACUTE = "\u0301"
 RUSSIAN_WORD = re.compile(r"(?<![\w\u0301])[а-яА-ЯёЁ][а-яА-ЯёЁ\u0301]*(?![\w\u0301])")
+# Эти формы нельзя исправлять общей заменой. Выбор зависит от смысла реплики.
+REQUEST_STRESS = {
+    "попросите": ("попроси́те", "попро́сите"),
+    "запросите": ("запроси́те", "запро́сите"),
+}
 STRESSED_WORDS = (
     "а́кта", "а́кту", "а́ктом", "а́кте", "а́кты", "а́ктов", "а́ктам", "а́ктами", "а́ктах",
     "оди́ннадцать", "двена́дцать", "трина́дцать", "четы́рнадцать", "пятна́дцать",
@@ -63,7 +73,7 @@ STRESSED_WORDS = (
     "две́сти", "три́ста", "четы́реста", "пятьсо́т", "шестьсо́т", "семьсо́т",
     "восемьсо́т", "девятьсо́т", "со́рок", "во́семьдесят",
     "скла́ды", "равны́", "неде́лям", "су́мок", "ноутбу́ка", "строка́",
-    "ху́ди", "шо́перах",
+    "ху́ди", "шо́перах", "со́тне", "съе́ст", "приме́ра", "вы́чета",
 )
 PRONUNCIATION = {
     **{word.replace(ACUTE, ""): word for word in STRESSED_WORDS},

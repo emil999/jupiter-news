@@ -27,16 +27,20 @@ def match(samples, mix, pad):
     return float(valid[j]/scale) if scale > 0 else 0.
 
 
-def check_export(movie, speech, timings, frames, fps, *, studio=False):
+def check_mix(movie, speech, timings):
+    """Match each spoken line in an encoded MP4 to the supplied dry voice."""
     reference, mix = pcm(speech), pcm(movie)
-    targets = []
     for n, (start, stop) in enumerate(timings, 1):
         a, b = round(16000*start), round(16000*stop)
         pad = min(a, 1600)
         score = match(reference[a:b], mix[a-pad:b+pad], pad)
         if not score >= .80:
             raise ValueError(f"Фраза {n}: проверьте микс и синхронизацию с WAV ({score:.2f})")
-        targets.append(round((start+stop)*fps/2))
+
+
+def check_export(movie, speech, timings, frames, fps, *, studio=False):
+    check_mix(movie, speech, timings)
+    targets = [round((start+stop)*fps/2) for start, stop in timings]
 
     # Check decoded pixels at the midpoint of each cue. Compare the entire
     # subtitle region, including dark and light layouts. No OCR or network.
