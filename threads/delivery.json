@@ -480,5 +480,14 @@
   "fingerprint": "3dc6cf1adb43fdf19a5895cf779d8de4a45c6ede125343160341d03dd654317f",
   "updated_at": "2026-12-21T09:02:56.043946+03:00",
   "published_at": "2026-12-21T09:02:56.043946+03:00"
+ },
+ "2026-12-21-12-nepolnyi-korob": {
+  "publish_at": "2026-12-21 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000858428903919",
+  "fingerprint": "dfec4f03fc7d830272f414255476a0b952cf4039aeb68b17060c52ac1cc4304d",
+  "updated_at": "2026-12-21T12:03:00.951061+03:00"
  }
 }
