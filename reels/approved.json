@@ -471,5 +471,29 @@
     "duration": 55,
     "reviewed_lines": 12,
     "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
+  },
+  "chehly-plan-postavok": {
+    "publish_on": "2026-12-27",
+    "script_sha256": "d45a889a99a74234a30720345318c25643013591bc8f2c624a9a1fb6db781c7b",
+    "sha256": "feb6da80aedbf862c6fbad6c6ef37034f5a5c21a4f58e5e5c5c7b5a3f4af2cf5",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "8ecb7496986c5e0f3b09516cc3eed88e811315771aba18775baed25a4ffcb6f2"
+  },
+  "kitay-korobki-minimum-fabriki": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "bb4318b1d0cce4fd243624dd2437c17bcae85c9f4f937214e4ee13c3b2edf9a4",
+    "sha256": "38699f020cedd7ac04bf211cd86721d62db70325f62f82994ffdb3733af9ca08",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "a53cdbb5302d1691b03cafc8c46f59f4cfd5c74d0b1a5cbb071104224012490a"
+  },
+  "hudi-vozvraty-dlina-rukava": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "9c3397cb801fd48231975ebf840d60b98ab02e9bb3883648fa75d0d26b70d135",
+    "sha256": "a50efb0c8cf625433d23f71c4c266c25daa3f0d9ca48b9391edcc219e807cf71",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "683069a2eebe9807760be998d45f0d4cdb3de82a4a1a06c555a3807d54c91415"
   }
 }
