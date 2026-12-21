@@ -483,11 +483,14 @@
  },
  "2026-12-21-12-nepolnyi-korob": {
   "publish_at": "2026-12-21 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17886791556630562"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18000858428903919",
   "fingerprint": "dfec4f03fc7d830272f414255476a0b952cf4039aeb68b17060c52ac1cc4304d",
-  "updated_at": "2026-12-21T12:03:00.951061+03:00"
+  "updated_at": "2026-12-21T12:03:06.018949+03:00",
+  "published_at": "2026-12-21T12:03:06.018949+03:00"
  }
 }
