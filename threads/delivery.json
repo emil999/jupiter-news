@@ -520,11 +520,14 @@
  },
  "2026-12-21-21-kitay-minimum-cveta": {
   "publish_at": "2026-12-21 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18109241273453502"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18000937931903919",
   "fingerprint": "bb663f417afd8b03206e65841a7ad48b18d9231f8177539e858722b06b52ab0f",
-  "updated_at": "2026-12-21T21:03:22.579683+03:00"
+  "updated_at": "2026-12-21T21:03:27.286485+03:00",
+  "published_at": "2026-12-21T21:03:27.286485+03:00"
  }
 }
