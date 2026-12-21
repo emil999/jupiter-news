@@ -27,7 +27,7 @@ def match(samples, mix, pad):
     return float(valid[j]/scale) if scale > 0 else 0.
 
 
-def check_export(movie, speech, timings, frames, fps):
+def check_export(movie, speech, timings, frames, fps, *, studio=False):
     reference, mix = pcm(speech), pcm(movie)
     targets = []
     for n, (start, stop) in enumerate(timings, 1):
@@ -41,7 +41,7 @@ def check_export(movie, speech, timings, frames, fps):
     # Check decoded pixels at the midpoint of each cue. Compare the entire
     # subtitle region, including dark and light layouts. No OCR or network.
     expr = "+".join(f"eq(n\\,{number})" for number in targets)
-    crop = "crop=864:210:76:1244,format=gray"
+    crop = "crop=864:210:76:1336,format=gray" if studio else "crop=864:210:76:1244,format=gray"
     data = decode(movie, "-an", "-vf", "select="+expr+","+crop, "-fps_mode", "vfr", "-f", "rawvideo")
     images = np.frombuffer(data, dtype=np.uint8).reshape((len(targets), -1))
     for n, (frame, observed) in enumerate(zip(targets, images), 1):

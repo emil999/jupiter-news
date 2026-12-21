@@ -158,6 +158,13 @@ def render(script_id, out, instagram=False):
     destination = Path(out)
     with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory(dir=destination.parent) as stage:
         voice, subtitles = render_voiceover(script, total, d)
+        if "studio" in script:
+            from prepare import checked_captions
+            from studio import render_edition
+            subtitles.replace(voice.with_suffix(".srt"))
+            _, timings = checked_captions(script, voice)
+            render_edition(script, voice, timings, destination)
+            return
         asyncio.run(frames(build_html(script), d, total))
         wav = os.path.join(d, "music.wav")
         make_track(script_id, wav, total)

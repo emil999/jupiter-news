@@ -303,5 +303,109 @@
     "sha256": "c7a58945a2f022b871062e35939e4158a1844dc38c3717173c42a997bfa9a7a1",
     "duration": 55,
     "reviewed_lines": 12
+  },
+  "kitay-bloknot-zapas-v4": {
+    "publish_on": "2026-12-22",
+    "script_sha256": "17a8b3a27c5ac4d49490062cbd90ba05a0ec27e76b7724515e1413824ef9f159",
+    "sha256": "f409710bcb591ea8f6329f4e5deaf25aea70fad80c5852d6728bbf5947b08572",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "0343d962f3fa606128499f7174470bf97eed5c9a09b4a06ef265bc89b56409ad"
+  },
+  "kartochka-chehol-vozvraty-v4": {
+    "publish_on": "2026-12-23",
+    "script_sha256": "212f98e2293f20c7852a75ebe57f5325dc63bbdc49644cd06581c55154e89266",
+    "sha256": "2823007165f50a13a5524b0be4563f5cac80439528046331573c2525740ea460",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "6d22b120fec0bcb76aa451ef3b6dcdc296a3d087978f0c305d74f1cb1171d050"
+  },
+  "aktsiya-tsena-rost-vykupov-v4": {
+    "publish_on": "2026-12-24",
+    "script_sha256": "1ab5eba3750fe751042b7422a6751f0d812232bf43b927bfbaed1d8186e2fa16",
+    "sha256": "3dce547b7f5edd16f49c3e7e164a038fe71600de63761e10791eebd21165a1da",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "4ff29db0ecf7699eda7c43bb9cd91a7da37bb8a14072c778b9c4703fa5f0fa06"
+  },
+  "kitay-korobka-kubatura-v4": {
+    "publish_on": "2026-12-25",
+    "script_sha256": "e5dd27a42344977d5563d56d6a379cdcf76495e47ae7e5fae5a29465dd0d69b9",
+    "sha256": "1b52fd9cd2d27359cb4d2c0fa8422156fcaee81da59ebb4482ac53288de01db6",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "a3a56281bddcc06f31b84b398aeb87c77ca2cbef06439add2dd46a57f8542136"
+  },
+  "sumka-noutbuk-proem-v4": {
+    "publish_on": "2026-12-26",
+    "script_sha256": "c938229ea5444f374560c8ca571038656d18cf4ac07621f6396627ab19c303c4",
+    "sha256": "90cdd07576865237ff812b902dad8abdf920ff204e3802725629b4f75a68190d",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "5a1f6c7e1b7664c2ebd8dc6e5c93971fe73dc061a1467a834d18abcf151f3ce3"
+  },
+  "wb-ostatki-dvoinaya-zakupka-v4": {
+    "publish_on": "2026-12-27",
+    "script_sha256": "f29886dd90bc7d3eba9ba77f623eeb28984b95092dbe522cc06ce29203afe986",
+    "sha256": "30c2f266eb69c9780d98e16811b2c2b1d212adf95f6d9a0d6a36ba70db336d34",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "2ec01ed81d80465f459cb31040ee8c3c709c591505464ed64d77bf442d10c9b8"
+  },
+  "hudi-klik-po-vykupam-v4": {
+    "publish_on": "2026-12-28",
+    "script_sha256": "19502dbc680548950d8108b76a6f25daaa03cbb8207ed88eeac04c56432b24d8",
+    "sha256": "5597623b0ac5bb3015689ef382835ea5b1f54be93dfc4d8332bda7b700eaa688",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "b210541c3c76576f41cabfe3cc96c918ffefadb2e8d0310dda9eef981dc87aa5"
+  },
+  "kitay-shopery-dve-fabriki-v4": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "31a7568ba7d261e959f34d357f21a4a711a88205275708c59b91d09cab89d029",
+    "sha256": "067feee4666745f573f49c2289c11d8a5de3a59e13fb31a5971c50ece0a16843",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "8c6fb8173de576398223ac47bd8ffc722c6f225ee8955ff786f3a896e6a15992"
+  },
+  "para-kruzhek-snimok-nabora-v4": {
+    "publish_on": "2026-12-30",
+    "script_sha256": "828db7cb62d0d15d1ecba54ab6ebfdd5bdaa3269387c3296f66217b48af45ebe",
+    "sha256": "1ef9e1b6b37f900f33fec5f5571ae752ef6afe7bfa87cb18209e51e5ba8a5b3a",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "1095be8ba1a4ab206ade1b87d8c5cadc5c02e88bc24216428e89ddda27c76fbe"
+  },
+  "ozon-vyplata-yanvar-rezerv-v4": {
+    "publish_on": "2026-12-31",
+    "script_sha256": "3393a1bccfc5e4347ad016d57a4248ca0718639bf137894609ed8ae123c145b4",
+    "sha256": "f57375ecd29182db02d577954d9085bf0e9c1c610d35eca321ad048eb7ce6ea9",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "d8f9c71497308230a0bac6802b996ba4dc08e3b639087435d6dda5a8e99f8239"
+  },
+  "kitay-chehly-zachet-obraztsa-v4": {
+    "publish_on": "2027-01-01",
+    "script_sha256": "140d159f118dd941920f0329fc4a61fe8689b3d05a8cb807e7073cfd8f14fb31",
+    "sha256": "41e1b6ada1095a59013c1b660a880225bb419c5dbf13d2776c1c0f7e39ce9c72",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "d10246f4e4360bc716087b92205542b445dbfa4faa06276eefbb7aa07fa13921"
+  },
+  "bloknot-vopros-o-vysote-v4": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "227cc545e774755250bd00a0d86188e9047fd6a3da4495031260b8e437157e85",
+    "sha256": "4dbcfdc61c2097a36daf23ee166dc227d71c7ea05b5180d6a9aed27108302dfe",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "b074c49de7c112b662195d1c428181358d35c9328f43c1eb91dd95f7a6d182d5"
+  },
+  "divan-krovat-zapros-bez-vykupov-v4": {
+    "publish_on": "2027-01-03",
+    "script_sha256": "1faf35d76839ebb283407001f0a8bfb1376835536a4e245db8ccc35d1443cbf7",
+    "sha256": "7041c305f36708033139e4068ea078dcf70c11e3f205178f14b4bdfe3bb6ab6e",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
   }
 }

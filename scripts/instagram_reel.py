@@ -173,6 +173,23 @@ def video_file(script):
     return path
 
 
+def check_cover(path):
+    if (path.is_symlink() or not path.is_file()
+            or not 0 < path.stat().st_size <= 8 * 1024 * 1024):
+        raise ValueError(f"{path}: нужна обложка JPEG до 8 МБ")
+    data = path.read_bytes()
+    if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+        raise ValueError(f"{path}: повреждён JPEG")
+    streams = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "stream=codec_name,width,height",
+        "-of", "json", str(path),
+    ]))["streams"]
+    if (len(streams) != 1 or streams[0].get("codec_name") != "mjpeg"
+            or (streams[0].get("width"), streams[0].get("height")) != (1080, 1920)):
+        raise ValueError(f"{path}: нужна вертикальная обложка JPEG 1080×1920")
+    return digest(data)
+
+
 def approved_file(script):
     path = video_file(script)
     row = read_json(APPROVED, {}).get(script["id"], {})
@@ -183,33 +200,49 @@ def approved_file(script):
             or row.get("sha256") != digest(path.read_bytes())):
         raise ValueError(f"{path}: файл или сценарий не прошёл проверку, публикация остановлена")
     check_upload(path, duration)
+    if "studio" in script:
+        cover = path.with_suffix(".jpg")
+        if not row.get("cover_sha256") or check_cover(cover) != row["cover_sha256"]:
+            raise ValueError(f"{cover}: обложка не прошла проверку")
     return path, row["sha256"]
 
 
-def approved_url(script):
-    """Serve the exact checked-in bytes, including audio and visible captions."""
-    path, checksum = approved_file(script)
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+def verified_url(path, checksum, revision):
     repo = os.environ.get("GITHUB_REPOSITORY", "emil999/jupiter-news")
-    url = f"https://raw.githubusercontent.com/{repo}/{sha}/{path.as_posix()}"
+    url = f"https://raw.githubusercontent.com/{repo}/{revision}/{path.as_posix()}"
     for attempt in range(4):
         code, data = http("GET", url, raw=True, timeout=40)
         if code == 200:
             if digest(data) != checksum:
-                raise RuntimeError("По ссылке GitHub другой MP4. Отправка остановлена")
-            print(f"Проверен MP4 {script['id']}, SHA-256 {checksum}")
-            return url, checksum
+                raise RuntimeError(f"По ссылке GitHub другой файл {path}. Отправка остановлена")
+            print(f"Проверен {path.name}, SHA-256 {checksum}")
+            return url
         if attempt < 3:
             time.sleep(5)
-    raise RuntimeError(f"GitHub не вернул проверенный MP4, HTTP {code}")
+    raise RuntimeError(f"GitHub не вернул {path}, HTTP {code}")
+
+
+def approved_assets(script):
+    """Use one immutable repository revision for video and optional cover."""
+    path, checksum = approved_file(script)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    video = verified_url(path, checksum, revision)
+    if "studio" not in script:
+        return video, checksum, {"thumb_offset": "2800"}
+    cover_sha = read_json(APPROVED, {})[script["id"]]["cover_sha256"]
+    cover = verified_url(path.with_suffix(".jpg"), cover_sha, revision)
+    return video, checksum, {"cover_url": cover}
+
+
+def approved_url(script):
+    return approved_assets(script)[:2]
 
 
 def prepare(script, slot, ig_user, token):
     caption = caption_for(script)
-    url, checksum = approved_url(script)
+    url, checksum, poster = approved_assets(script)
     container = graph("POST", ig_user + "/media", token, media_type="REELS",
-                      video_url=url, caption=caption,
-                      share_to_feed="true", thumb_offset="2800")
+                      video_url=url, caption=caption, share_to_feed="true", **poster)
     pending = {"id": script["id"], "duration": timing(script)[0], "video_sha256": checksum, "container": container["id"], "caption": caption,
                "series": script.get("series", series_for(slot)), "slot": slot.isoformat(),
                "publish_on": script.get("publish_on", slot.isoformat()),

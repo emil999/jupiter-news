@@ -124,12 +124,26 @@ async def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     scripts = {s["id"]: s for s in json.loads(args.scripts.read_text(encoding="utf-8"))}
+    legacy = []
+    for key in args.ids:
+        if not re.fullmatch("[a-z0-9-]+", key):
+            raise ValueError(key)
+        script = scripts[key]
+        if "studio" not in script:
+            legacy.append(key)
+            continue
+        from studio import render_edition
+        wav = args.voice / (key+".wav")
+        _, timings = checked_captions(script, wav)
+        dest = args.output / (key if args.inspect else key+".mp4")
+        render_edition(script, wav, timings, dest, args.inspect)
+        print(key, "OK", flush=True)
+    if not legacy:
+        return
     failures = []
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(executable_path=os.getenv("CHROMIUM") or None)
-        for key in args.ids:
-            if not re.fullmatch("[a-z0-9-]+", key):
-                raise ValueError(key)
+        for key in legacy:
             wav = args.voice / (key+".wav")
             total, cuts = timing(scripts[key])
             page, timings = page_html(scripts[key], wav)

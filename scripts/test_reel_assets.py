@@ -43,6 +43,57 @@ class AssetsTest(unittest.TestCase):
                 self.assertIn("/abc/", url)
                 self.assertEqual(checksum, reel.digest(b"approved"))
 
+    def studio_script(self):
+        script = dict(self.study(), studio={"product": "book"})
+        cover = self.video.with_suffix(".jpg")
+        cover.write_bytes(b"\xff\xd8art\xff\xd9")
+        row = dict(script_sha256=reel.script_digest(script), reviewed_lines=11, duration=55,
+                   publish_on=script["publish_on"], sha256=reel.digest(self.video.read_bytes()),
+                   cover_sha256=reel.digest(cover.read_bytes()))
+        reel.write_json(reel.APPROVED, {"sample": row})
+        return script, cover
+
+    def test_cover_is_mandatory_and_bound_to_approval(self):
+        script, cover = self.studio_script()
+        info = dict(streams=[dict(codec_name="mjpeg", width=1080, height=1920)])
+        with patch.object(reel, "check_upload"), patch.object(reel.subprocess, "check_output",
+                return_value=json.dumps(info)) as probe, patch.object(reel, "graph") as graph:
+            reel.approved_file(script)
+            probe.return_value = json.dumps(dict(streams=[dict(codec_name="mjpeg", width=1920, height=1080)]))
+            with self.assertRaises(ValueError):
+                reel.approved_file(script)
+            probe.return_value = json.dumps(info)
+            cover.write_bytes(b"\xff\xd8other\xff\xd9")
+            with self.assertRaises(ValueError):
+                reel.prepare(script, None, "uid", "unused")
+            cover.unlink()
+            with self.assertRaises(ValueError):
+                reel.prepare(script, None, "uid", "unused")
+            graph.assert_not_called()
+
+    def test_cover_remote_mismatch_aborts_before_container(self):
+        script, cover = self.studio_script()
+        with patch.object(reel, "approved_file", return_value=(self.video, reel.digest(b"approved"))), \
+                patch.object(reel.subprocess, "check_output", return_value="abc"), \
+                patch.object(reel, "http", side_effect=[(200, b"approved"), (200, b"other")]), \
+                patch.object(reel, "graph") as graph:
+            with self.assertRaises(RuntimeError):
+                reel.prepare(script, None, "uid", "unused")
+            graph.assert_not_called()
+
+    def test_studio_poster_uses_same_revision_as_movie(self):
+        script, cover = self.studio_script()
+        with patch.object(reel, "approved_file", return_value=(self.video, reel.digest(b"approved"))), \
+                patch.object(reel.subprocess, "check_output", return_value="abc"), \
+                patch.object(reel, "http", side_effect=[(200, b"approved"), (200, cover.read_bytes())]), \
+                patch.object(reel, "write_json"), patch.object(reel, "commit_and_push"), \
+                patch.object(reel, "graph", return_value={"id": "test"}) as graph:
+            reel.prepare(script, reel.date.fromisoformat(script["publish_on"]), "uid", "unused")
+            args = graph.call_args.kwargs
+            self.assertNotIn("thumb_offset", args)
+            self.assertIn("/abc/", args["video_url"])
+            self.assertEqual(args["video_url"][:-4]+".jpg", args["cover_url"])
+
     def test_missing_approval_or_file(self):
         reel.write_json(reel.APPROVED, {})
         with self.assertRaises(ValueError):

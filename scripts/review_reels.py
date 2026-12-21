@@ -20,14 +20,24 @@ def review(directory, ids, scripts, posted):
         path = directory / (key+".mp4")
         duration, _ = reel.timing(script)
         reel.check_upload(path, duration)
+        cover = path.with_suffix(".jpg") if "studio" in script else None
+        cover_sha = reel.check_cover(cover) if cover else None
         # Bind the reviewed export to the full script. Never overwrite another release.
         target = reel.VIDEO_DIR / path.name
         if target.exists() and target.read_bytes() != path.read_bytes():
             raise ValueError(f"{target}: уже есть другой файл")
+        if cover:
+            poster = target.with_suffix(".jpg")
+            if poster.is_symlink() or (poster.exists() and poster.read_bytes() != cover.read_bytes()):
+                raise ValueError(f"{poster}: уже есть другая обложка")
+            if not poster.exists():
+                shutil.copyfile(cover, poster)
         if not target.exists():
             shutil.copyfile(path, target)
         rows[key] = dict(publish_on=script["publish_on"], script_sha256=reel.script_digest(script),
                          sha256=reel.digest(path.read_bytes()), duration=duration, reviewed_lines=len(script["voiceover"]))
+        if cover:
+            rows[key]["cover_sha256"] = cover_sha
     with tempfile.TemporaryDirectory(dir=reel.APPROVED.parent) as tmp:
         name = Path(tmp) / "approved.json"
         reel.write_json(name, rows)
