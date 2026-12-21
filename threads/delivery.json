@@ -468,5 +468,14 @@
   "fingerprint": "867cb352dd94dca53000b8729fc2e92214990d94e2cbf1f1bd1dbd10e993b829",
   "updated_at": "2026-12-20T21:03:26.154130+03:00",
   "published_at": "2026-12-20T21:02:43.006260+03:00"
+ },
+ "2026-12-21-09-rezerv-i-ostatok": {
+  "publish_at": "2026-12-21 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18000835013903919",
+  "fingerprint": "3dc6cf1adb43fdf19a5895cf779d8de4a45c6ede125343160341d03dd654317f",
+  "updated_at": "2026-12-21T09:02:48.855046+03:00"
  }
 }
