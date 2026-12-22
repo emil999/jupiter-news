@@ -167,6 +167,11 @@ def prepared_covers(posts):
     """For missing covers only, require independent full-text evidence from Telegram."""
     rows = None
     for post in posts:
+        needs_offer = instagram_card.requires_offer(post)
+        if needs_offer and not instagram_card.draft(post):
+            print(f"::warning::{post['id']} — проверьте слайд, услугу и слово. Отложено.")
+            yield post, None, True
+            continue
         if "instagram" in post and not instagram_card.draft(post):
             print(f"::warning::{post['id']} — проверьте текст Instagram. Используем исходный материал.")
         invalid = False
@@ -189,24 +194,34 @@ def prepared_covers(posts):
                     invalid, data = True, None
             else:
                 print(f"{post['id']} — нет подтверждения в Telegram, ждём")
-        elif cover_format(data) == "4:5" and instagram_card.draft(post):
+        elif needs_offer or (cover_format(data) == "4:5" and instagram_card.draft(post)):
             try:
                 rendered = instagram_card.render(post)
                 if cover_format(rendered) != "4:5":
                     raise ValueError("Invalid generated JPEG")
                 data = rendered
             except (ImportError, ValueError, OSError, KeyError) as exc:
-                print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
+                if needs_offer:
+                    data, invalid = None, True
+                    print(f"::warning::{post['id']} — не собран слайд с услугой ({type(exc).__name__})")
+                else:
+                    print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
         yield post, data, invalid
 
 
 def preview():
     posts = candidates(datetime.now(MSK), set(load_json(POSTED, [])))
     ready = 0
+    checked = []
     for post, data, _ in prepared_covers(posts):
         if data:
             ready += 1
+            if len(checked) < MAX_SLIDES:
+                checked.append(post)
             print(f"{post['id']} — готово, {cover_format(data)}")
+    if checked:
+        caption = digest_caption(clock().date(), checked)
+        print(f"Символов в подписи: {len(caption)}")
     print(f"Предварительно готово {ready} из {len(posts)}. Отправки нет.")
 
 
@@ -376,12 +391,19 @@ def digest_caption(day, posts, details=True):
     """Keep title, context and action together. Never lead with a detached calculation."""
     header = DIGEST_PREFIX + day.strftime("%d.%m.%Y")
     blocks, choices = [], []
+    words = set()
     for index, post in enumerate(posts, 1):
         china = post.get("_china") or is_china(post)
         slide = instagram_card.copy_for(post)
         source = post.get("source") or urlparse(post.get("link", "")).hostname or "источник не указан"
         heading = f"{index}. " + ("Закупки в Китае · " if china else "") + slide.title
-        blocks.append([heading, "", "Источник · " + " ".join(source.split())])
+        # Reserve a complete line for every service before fitting optional detail.
+        # The same minimum is used when counting which slides fit in an edition.
+        line = ""
+        if slide.keyword and slide.keyword not in words:
+            words.add(slide.keyword)
+            line = slide.invitation
+        blocks.append([heading, "", "Источник · " + " ".join(source.split()), "", line])
         if not details:
             continue
         fact = slide.fact
@@ -395,7 +417,7 @@ def digest_caption(day, posts, details=True):
             full = "\n\n".join(paragraphs)
             if full and len("\n\n".join([header, heading, full, blocks[-1][2]])) <= 2200:
                 fact = full
-        choices.append((fact, slide.action))
+        choices.append((fact, slide.action, slide.offer))
 
     def formatted():
         return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks]) + invitation
@@ -403,12 +425,16 @@ def digest_caption(day, posts, details=True):
     # An invitation must never displace a slide or its source. Preserve existing
     # captions for previous editions, including pending overnight recoveries.
     invitation = ""
-    if details and day >= date(2026, 12, 21) and posts:
+    if details and not words and day >= date(2026, 12, 21) and posts:
         footer = "\n\n" + service_invitation(posts)
         if len(formatted()) + len(footer) <= 2200:
             invitation = footer
 
-    # Reserve room for every title and source, then complete facts before any actions.
+    # The offer and action remain visible in full on each slide, even if a
+    # large carousel only has room for headlines, sources and keywords.
+    for block, (_, _, offer) in zip(blocks, choices):
+        if offer and len(formatted()) + len(offer) + 1 <= 2200:
+            block[3] = offer
     for field in range(2):
         for block, pair in zip(blocks, choices):
             part = pair[field]

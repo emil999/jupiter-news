@@ -470,6 +470,49 @@ class SlideCopyTests(unittest.TestCase):
         post["source"] += "ю" * (2200 - len(bare) - 1)
         self.assertEqual(digest.digest_caption(day, [post]), digest.digest_caption(day, [post], details=False))
 
+    def offer_post(self, word="БЛОГЕР"):
+        return dict(self.post, created_at="2026-12-22T16:00:00+03:00",
+                    instagram=dict(self.card, offer="В Jupiter проверим аудиторию и подберём авторов с ценами.",
+                                   keyword=word))
+
+    def test_keyword_matches_caption_and_survives_full_digest(self):
+        import instagram_private_replies as dm
+        day = date(2026, 12, 22)
+        posts = [self.offer_post(w) for w in
+                 "СВЕРКА КАБЕЛЬ БЛОГЕР КИТАЙ СКИДКА РАЗМЕР ЗАПАС КЛИК ФОТО РАСЧЁТ".split()]
+        caption = digest.digest_caption(day, posts)
+        self.assertLessEqual(len(caption), 2200)
+        self.assertEqual(caption.count("Источник · "), len(posts))
+        self.assertEqual(caption.count("в комментариях"), len(posts))
+        words = dm.invitation_words(dict(caption=caption, media_product_type="FEED"), dm.templates())
+        for post in posts:
+            slide = digest.instagram_card.draft(post)
+            self.assertEqual(caption.count(slide.invitation), 1)
+            self.assertEqual(words[dm.fold(slide.keyword)], slide.keyword)
+        one = digest.digest_caption(day, [posts[2], posts[2]])
+        self.assertEqual(one.count("«БЛОГЕР»"), 1)
+        self.assertNotIn("«РАЗБОР»", one)
+        self.assertIn(posts[2]["instagram"]["offer"], one)
+
+    def test_new_slides_need_a_valid_offer_and_reply(self):
+        for invalid in [dict(keyword="БЛОГЕРЫЫ"), dict(keyword="2"), dict(offer=""), dict(keyword=None),
+                        dict(offer="В Jupiter напишите в комментариях"), dict(offer="Jupiter 100%"),
+                        dict(offer="Jupiter " + "А"*128), dict(offer="В Jupiter https://test")]:
+            post = self.offer_post()
+            post["instagram"].update(invalid)
+            self.assertIsNone(digest.instagram_card.draft(post))
+        post = self.offer_post()
+        post["instagram"] = dict(self.card)
+        self.assertEqual(list(digest.prepared_covers([post])), [(post, None, True)])
+
+    def test_offer_replaces_square_too_and_never_silently_disappears(self):
+        item = self.offer_post()
+        portrait = jpeg_header(1080, 1350)
+        with (patch.object(digest, "cover", return_value=jpeg_header(1080, 1080)),
+              patch.object(digest.instagram_card, "render", side_effect=[portrait, ValueError()])):
+            self.assertEqual(list(digest.prepared_covers([item, item])),
+                             [(item, portrait, False), (item, None, True)])
+
     def test_no_fallback_without_telegram_match(self):
         with (patch.object(digest, "cover", return_value=None),
               patch.object(digest, "public_feed", return_value=[]),

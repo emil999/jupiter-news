@@ -1,5 +1,8 @@
 """Copy shared by the Instagram slide and its caption. No cross-channel comparisons."""
 import io
+import json
+from functools import lru_cache
+from pathlib import Path
 import re
 from dataclasses import dataclass
 
@@ -17,6 +20,24 @@ class Slide:
     fact: str
     action: str = ""
     kind: str = "news"
+    offer: str = ""
+    keyword: str = ""
+
+    @property
+    def invitation(self):
+        return f"Напишите «{self.keyword}» в комментариях." if self.keyword else ""
+
+
+@lru_cache(maxsize=1)
+def keywords():
+    path = Path(__file__).resolve().parents[1] / "instagram" / "private_replies.json"
+    return frozenset(json.loads(path.read_text(encoding="utf-8")))
+
+
+def requires_offer(post):
+    raw = post.get("instagram")
+    return (str(post.get("created_at") or "")[:10] >= "2026-12-22"
+            or isinstance(raw, dict) and ("offer" in raw or "keyword" in raw))
 
 
 def numbers(s):
@@ -53,6 +74,16 @@ def draft(post):
         return None
     if not numbers(fields["action"]) <= numbers(claim):
         return None
+    if requires_offer(post):
+        word, offer = raw.get("keyword"), raw.get("offer")
+        if (not isinstance(word, str) or not re.fullmatch(r"[А-ЯЁ]{3,24}", word)
+                or word not in keywords() or not isinstance(offer, str)
+                or not 1 <= len(offer.strip()) <= 135 or "Jupiter" not in offer
+                or UNSUITABLE.search(offer) or numbers(offer)
+                or any(re.search(r"комментари|@[\w.]|директ", s, re.I)
+                       for s in (*fields.values(), offer))):
+            return None
+        fields.update(offer=" ".join(offer.split()), keyword=word)
     return Slide(**fields, kind=kind)
 
 
@@ -93,10 +124,56 @@ def copy_for(post):
     return Slide(title, fact, kind=kind)
 
 
+def _service_card(slide, post):
+    """Build the whole service invitation into the JPEG, above the source."""
+    import math
+    from PIL import Image, ImageDraw
+    from seller_cards import WHITE, font, block
+    china = post.get("_china") or "-china-" in post["id"]
+    ink, muted = "#11131F", "#C7C5D8"
+    gold = "#FFB562"
+    accent = "#FFBB7D" if china else "#C6B4FF"
+    image = Image.new("RGB", (1080, 1350), ink)
+    d = ImageDraw.Draw(image)
+
+    # Same planet mark and gold comment bubble as the studio Reels.
+    d.ellipse((77, 54, 117, 94), "#FF9048")
+    ring = [(97 + 36*math.cos(a) + 3*math.sin(a), 74 - 12*math.cos(a) + 9*math.sin(a))
+            for a in (math.pi*(-.18 + 1.38*i/59) for i in range(60))]
+    for color, w in ((ink, 10), (WHITE, 4)):
+        d.line(ring, fill=color, width=w, joint="curve")
+    d.text((149, 73), "JUPITER", font=font(39), fill=WHITE, anchor="lm")
+    section = "ЗАКУПКИ В КИТАЕ" if china else "МАРКЕТПЛЕЙСЫ"
+    d.text((840, 74), section, font=font(27), fill=muted, anchor="rm")
+    d.line((62, 128, 1018, 128), fill="#494859", width=2)
+    block(d, slide.title, (62, 150, 956, 224), 74, WHITE, center=True)
+    d.rounded_rectangle((62, 405, 1018, 735), 28, fill="#242539")
+    d.text((99, 457), LABELS[slide.kind].upper(), font=font(28), fill=accent, anchor="lm")
+    block(d, slide.fact, (98, 484, 884, 221), 43, WHITE, bold=False, center=True)
+    d.text((64, 793), "ЧТО ПРОВЕРИТЬ", font=font(28), fill=accent, anchor="lm")
+    block(d, slide.action, (63, 820, 954, 140), 41, WHITE, bold=False, center=True)
+
+    d.rounded_rectangle((62, 991, 1018, 1241), 28, fill=gold)
+    d.polygon([(143, 1231), (132, 1266), (218, 1231)], fill=gold)
+    block(d, slide.offer, (98, 1009, 878, 143), 40, ink, center=True)
+    d.line((98, 1167, 982, 1167), fill="#D98A45", width=2)
+    block(d, slide.invitation, (98, 1177, 880, 52), 43, ink, center=True)
+    block(d, post.get("source") or "Jupiter Agency", (62, 1277, 954, 58), 28,
+          muted, bold=False, center=True)
+    data = io.BytesIO()
+    image.save(data, format="JPEG", quality=94, optimize=True, subsampling=0)
+    return data.getvalue()
+
+
 def render(post):
     """Original vertical artwork. Import Pillow only when actually rendering."""
     from PIL import Image, ImageDraw
     from seller_cards import INK, WHITE, PEACH, DIM, font, block
+    if requires_offer(post):
+        ready = draft(post)
+        if not ready:
+            raise ValueError("Проверьте текст, услугу и слово для заказа")
+        return _service_card(ready, post)
     slide = copy_for(post)
     if not slide.fact:
         raise ValueError("Нет связного абзаца для слайда")

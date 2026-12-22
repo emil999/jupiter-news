@@ -137,6 +137,41 @@ class Replies(unittest.TestCase):
         self.poll()
         self.ig.send.assert_called_once_with("200", dm.templates()["РАСЧЕТ"])
 
+    def test_different_requests_on_one_carousel(self):
+        caption = ("Дайджест Jupiter Agency · 22.12.2026\n\n1. Кабель\nНапишите «КАБЕЛЬ» в комментариях."
+                   "\n\n2. Продвижение\nНапишите «БЛОГЕР» в комментариях.")
+        self.ig.media.return_value = [media(media_product_type="FEED", caption=caption)]
+        self.ig.comments.return_value = [
+            comment("300", "111", text="блогер!", timestamp="2026-12-21T09:05:03Z"),
+            comment("301", "112", text="КАБЕЛЬ"),
+            comment("302", "113", text="набор"), comment("303", "114", text="блогер кабель"),
+            comment("304", "115", text="КАБЕЛЬ", parent_id="123"),
+            comment("305", "116", text="БЛОГЕР", hidden=True),
+            comment("306", "111", text="КАБЕЛЬ", timestamp="2026-12-21T09:05:04Z")]
+        self.poll(live=False)
+        self.api.assert_not_called()
+        self.ig.send.assert_not_called()
+        self.poll()
+        self.poll(now=NOW + dt.timedelta(minutes=1))
+        self.api.assert_called_once()
+        templates = dm.templates()
+        self.assertEqual([c.args for c in self.ig.send.call_args_list],
+                         [("301", templates["КАБЕЛЬ"]), ("300", templates["БЛОГЕР"])])
+        self.assertIn("аудитори", templates["БЛОГЕР"])
+        self.assertIn("СВЕРКА", templates)
+
+    def test_multi_word_digest_only(self):
+        a = "Дайджест Jupiter Agency · 22.12.2026\nНапишите «БЛОГЕР» в комментариях.\n"
+        b = "Напишите «КАБЕЛЬ» в комментариях."
+        for caption, kind in [(a+b, "REELS"), (a+b.replace("КАБЕЛЬ", "БЛОГЕР"), "FEED"),
+                              (a+b.replace("КАБЕЛЬ", "ТЕСТОВОЕ"), "FEED"),
+                              (a+"цитата "+b, "FEED"), ("Jupiter\n"+a+b, "FEED")]:
+            self.ig.media.return_value = [media(caption=caption, media_product_type=kind)]
+            self.ig.comments.return_value = [comment(text="блогер")]
+            self.poll()
+        self.api.assert_not_called()
+        self.ig.send.assert_not_called()
+
     def test_future_word(self):
         self.ig.media.return_value = [media(caption="За консультацией Jupiter напишите «ПОЛКА» в комментариях.")]
         self.ig.comments.return_value = [comment(text="полка!")]

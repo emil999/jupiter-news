@@ -74,14 +74,25 @@ def single_word(text):
     return fold(text) if re.fullmatch(WORD, text) else ""
 
 
-def invitation(media):
+def invitation_words(media, replies):
+    """Multiple invitations are valid only in our dated feed digest."""
     caption = media.get("caption") or ""
-    if media.get("media_product_type") not in {"REELS", "FEED"}:
-        return ""
-    if "jupiter" not in caption.casefold():
-        return ""
-    words = CTA.findall(caption)
-    return words[0].upper() if len(words) == 1 else ""
+    kind = media.get("media_product_type")
+    if kind not in {"REELS", "FEED"} or "jupiter" not in caption.casefold():
+        return {}
+    matches = CTA.findall(caption)
+    if len(matches) == 1:
+        return {fold(matches[0]): matches[0].upper()}
+    if not (2 <= len(matches) <= 10 and kind == "FEED" and re.match(
+            r"^Дайджест Jupiter Agency · \d{2}\.\d{2}\.\d{4}\n", caption)):
+        return {}
+    # Only complete, generated CTA lines for known services. Do not treat
+    # quoted words in the editorial copy as requests.
+    lines = re.findall(r"^Напишите «([А-ЯЁ]{3,24})» в комментариях\.$", caption, re.M)
+    words = {fold(word): word for word in lines}
+    if lines != matches or len(words) != len(matches) or not words.keys() <= replies.keys():
+        return {}
+    return words
 
 
 def templates():
@@ -262,15 +273,15 @@ class Windows:
         self.sha, self.value = saved["sha"], new
 
 
-def choose(ig, media, word, start, boundary, end):
+def choose(ig, media, words, start, boundary, end):
     owner = (media.get("username") or "").casefold()
     if not owner:
         raise Stop("Cannot identify the media owner")
     first = {}
     seen = set()
     for c in ig.comments(media, start, boundary):
-        if (c.get("hidden") or c.get("parent_id") or
-                single_word(c.get("text")) != fold(word)):
+        word = single_word(c.get("text"))
+        if c.get("hidden") or c.get("parent_id") or word not in words:
             continue
         created = instant(c.get("timestamp"))
         if created <= start or created > end or created < instant(media["timestamp"]):
@@ -286,10 +297,11 @@ def choose(ig, media, word, start, boundary, end):
             continue
         seen.add(cid)
         # Compare with previous qualifying comments on this post in memory only.
-        first[uid] = min(first.get(uid, (created, cid)), (created, cid))
+        candidate = (created, cid, word)
+        first[uid] = min(first.get(uid, candidate), candidate)
     # Meta allows seven days. Leave a safety margin for the API calls.
     floor = max(boundary, end - dt.timedelta(days=7) + dt.timedelta(minutes=10))
-    return [cid for created, cid in sorted(first.values()) if created > floor]
+    return [(cid, word) for created, cid, word in sorted(first.values()) if created > floor]
 
 
 def poll(ig, state, now, live=False, recent_since=None):
@@ -308,8 +320,8 @@ def poll(ig, state, now, live=False, recent_since=None):
     since = state.start if recent_since is None else max(recent_since, state.start)
     for media in ig.media(since, quick=recent_since is not None):
         mid = ident(media.get("id"))
-        word = invitation(media)
-        if not mid or not word or mid in visited:
+        words = invitation_words(media, replies)
+        if not mid or not words or mid in visited:
             continue
         if (media.get("username") or "").casefold() != HANDLE:
             raise Stop("Unexpected profile on a keyword post. Check the linked Instagram account")
@@ -323,7 +335,7 @@ def poll(ig, state, now, live=False, recent_since=None):
         if through >= end:
             continue
         try:
-            ids = choose(ig, media, word, state.start, through, end)
+            ids = choose(ig, media, words, state.start, through, end)
         except Stop as exc:
             failed.append(str(exc))
             continue
@@ -334,9 +346,9 @@ def poll(ig, state, now, live=False, recent_since=None):
             continue
         if len(ids) > 100 or sent + len(ids) > 100:
             raise Stop("Unusual volume. Check before replying")
-        reply = replies.get(fold(word), FALLBACK.format(word))
         state.reserve(mid, end)
-        for cid in ids:
+        for cid, word in ids:
+            reply = replies.get(word, FALLBACK.format(words[word]))
             try:
                 ig.send(cid, reply)
                 sent += 1
