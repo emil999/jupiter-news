@@ -566,5 +566,14 @@
   "fingerprint": "d4a056f9750b38c3d418445f7c5551e7851620334ead3b766e4524d233340c7f",
   "updated_at": "2026-12-22T15:02:19.131542+03:00",
   "published_at": "2026-12-22T15:02:19.131542+03:00"
+ },
+ "2026-12-22-18-odin-artikul-vruchnuyu": {
+  "publish_at": "2026-12-22 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001106765903919",
+  "fingerprint": "a99c670508dd1fb756399086887047e003c7178400ce0a9c1aae32e6b7eb2b21",
+  "updated_at": "2026-12-22T18:03:07.814238+03:00"
  }
 }
