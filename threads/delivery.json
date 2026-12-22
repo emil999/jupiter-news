@@ -554,5 +554,14 @@
   "fingerprint": "5369583f4438d8a35d45f342a0b59289c9b2c1abd20a2339149307cf8d97a7cd",
   "updated_at": "2026-12-22T12:03:21.843171+03:00",
   "published_at": "2026-12-22T12:03:21.843171+03:00"
+ },
+ "2026-12-22-15-teplyi-ili-holodnyi": {
+  "publish_at": "2026-12-22 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001074734903919",
+  "fingerprint": "d4a056f9750b38c3d418445f7c5551e7851620334ead3b766e4524d233340c7f",
+  "updated_at": "2026-12-22T15:02:15.281775+03:00"
  }
 }
