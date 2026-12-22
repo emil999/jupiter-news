@@ -578,5 +578,14 @@
   "fingerprint": "a99c670508dd1fb756399086887047e003c7178400ce0a9c1aae32e6b7eb2b21",
   "updated_at": "2026-12-22T18:03:12.563496+03:00",
   "published_at": "2026-12-22T18:03:12.563496+03:00"
+ },
+ "2026-12-22-21-smysl-zaprosa": {
+  "publish_at": "2026-12-22 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001136504903919",
+  "fingerprint": "2f1ffd7c2070396589d73ba01428b3d83b7f973fb93c43bd2f9885271968c2f0",
+  "updated_at": "2026-12-22T21:03:05.624887+03:00"
  }
 }
