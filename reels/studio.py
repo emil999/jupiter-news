@@ -241,7 +241,16 @@ def draw_scene(im, d, script, s, t, sec, span, accent):
     if view == "cover":
         rings(d, CX, 928, 577, 252, t)
         model(im, key, CX, 930+rise+drift, 905, turn)
+    elif view == "close" and "price" not in s:
+        # Keep the product and Jupiter masthead. The conclusion and the spoken
+        # subtitle have separate areas, clear of the right-hand controls.
+        rings(d, CX, 819, 465, 190, t)
+        model(im, key, CX, 818+rise+drift, 635, turn)
+        d.rounded_rectangle((76, 1150, 940, 1272), 25, fill=(220, 220, 255, 22))
+        d.rounded_rectangle((83, 1174, 91, 1248), 4, fill=accent)
+        label(d, CX, 1211, s["foot"], 52, accent, width=795)
     elif view == "close":
+        # Legacy archive only.
         word = s["price"]
         if not re.fullmatch("«[А-ЯЁ]{3,24}»", word):
             raise ValueError(f"Проверьте слово для заказа {word}")
@@ -307,7 +316,7 @@ def frame(script, t):
     im = backdrop(series).copy()
     d = ImageDraw.Draw(im,"RGBA")
     draw_scene(im, d, script, s, t, t-cuts[idx], cuts[idx+1]-cuts[idx], accent)
-    if s["view"] != "close":
+    if s["view"] != "close" or "price" not in s:
         lines, size = subtitle(script["voiceover"][idx]["caption"].replace("\u0301",""))
         for j, line in enumerate(lines):
             label(d, CX, 1445+round((j-(len(lines)-1)/2)*67), line, size, WHITE, weight="medium")
@@ -325,12 +334,6 @@ def frame(script, t):
 
 def validate(script):
     timing(script)
-    word = script["scenes"][-1]["price"]
-    for field in [script["caption"],*(script["voiceover"][-1][k] for k in ("text","caption"))]:
-        if field.upper().replace("\u0301","").count(word)!=1 or field.lower().count("в комментариях")!=1:
-            raise ValueError(f"{script['id']}: проверьте призыв {word}")
-    if not re.search("напишите "+re.escape(word)+" в комментариях",script["caption"],re.I):
-        raise ValueError("Сверьте слово с обработчиком комментариев")
     if any(s.get("official_schedule") for s in script["scenes"]) and not script.get("source"):
         raise ValueError("Для официальных дат нужен источник")
 

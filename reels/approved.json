@@ -591,5 +591,101 @@
     "duration": 55,
     "reviewed_lines": 12,
     "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
+  },
+  "kartochka-chehol-vozvraty-v7": {
+    "publish_on": "2026-12-23",
+    "script_sha256": "594ed5e6a66308b3891eb3956cbb6b6d566d4bc3d7b4458c3bc127bcf94af4df",
+    "sha256": "eedf9e53a1509fea409dbdc97ca5bc9c9a930762d877f90c92b97c784caef8f9",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "ff81079c0d3d33d1683f1b6e1d6b0488119e32ca5ff1766c8fd5408e2c005432"
+  },
+  "aktsiya-tsena-rost-vykupov-v7": {
+    "publish_on": "2026-12-24",
+    "script_sha256": "31a3a1ac23b069a30638f78c5166bd2855836f5aa4553521f090d0536d11db8a",
+    "sha256": "de1a7ed02145911d8eca063c0a96bef8a6b05a8ec17475e10e0afc53e1e9a82f",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "90fec26122062420a0b012b811bd2eea82f980d7d94ed45bb30e12c3945005f2"
+  },
+  "kitay-korobka-kubatura-v7": {
+    "publish_on": "2026-12-25",
+    "script_sha256": "40ce63dcf253d143897f6f9aa1400f7d2dacb1a0951b2a1ab41f930983b7d2ce",
+    "sha256": "b51c37ced691b5ed50ea958eaac2e536655fdc4416ea2c61638af3335bcbad4a",
+    "duration": 30,
+    "reviewed_lines": 10,
+    "cover_sha256": "08694959ff7a0f1a8fb9f0b1d9b7944291e24dac21c51061a8f6b6c670d71525"
+  },
+  "sumka-noutbuk-proem-v7": {
+    "publish_on": "2026-12-26",
+    "script_sha256": "c6114a45ae9dc8eed671ec3006de3dcc98d589b175b56534fcde32932d3ba61e",
+    "sha256": "be2a87d7f9929b46cbe42e212fde40dbc1e9675f1780132fca870dab0f8a53b7",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "5a1f6c7e1b7664c2ebd8dc6e5c93971fe73dc061a1467a834d18abcf151f3ce3"
+  },
+  "chehly-plan-postavok-v7": {
+    "publish_on": "2026-12-27",
+    "script_sha256": "34449d8c239ea014ff5f7525b4a1b52956f398ca5accef0cb56bbe38e8b8c758",
+    "sha256": "fe13995d3c8bef0a5ad034e64aee26983aa8a19bb486ff8f72ddbde268fb40e6",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "8ecb7496986c5e0f3b09516cc3eed88e811315771aba18775baed25a4ffcb6f2"
+  },
+  "hudi-klik-po-vykupam-v7": {
+    "publish_on": "2026-12-28",
+    "script_sha256": "60073c6dc777894904541011323fcf2c8ba46ac5c0d20a1e34ef35f6a1ff7238",
+    "sha256": "17d3c4697c2de9efa1b3c379c90d21027357b08263dff019c7478e713bd556b2",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "b210541c3c76576f41cabfe3cc96c918ffefadb2e8d0310dda9eef981dc87aa5"
+  },
+  "kitay-korobki-minimum-fabriki-v7": {
+    "publish_on": "2026-12-29",
+    "script_sha256": "179338169e6ec2814eac40f408e25e6f410913a827e838121305aa9c5dfc02a2",
+    "sha256": "d40755c7a7e3bb546f7c8c3596fd0fe087d3b9713d435a9b3ea588b447e57b2e",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "a53cdbb5302d1691b03cafc8c46f59f4cfd5c74d0b1a5cbb071104224012490a"
+  },
+  "para-kruzhek-snimok-nabora-v7": {
+    "publish_on": "2026-12-30",
+    "script_sha256": "5fd5a37b1a06d4dd989274bd17c27622ee5b71c8b979cbbb0ed8337dfdbbc846",
+    "sha256": "82362c65f2696ab9031b1c6848b383196ebce90451f2b994715d2512c6a81c31",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "1095be8ba1a4ab206ade1b87d8c5cadc5c02e88bc24216428e89ddda27c76fbe"
+  },
+  "ozon-vyplata-yanvar-rezerv-v7": {
+    "publish_on": "2026-12-31",
+    "script_sha256": "82348a771efb8d66dc8f77de2ad8612dccc41073bf38cc0cb5f35d911fbe83a1",
+    "sha256": "c23a12583fc346e10e574a7761f841a85e84f5be52f880655773deedf2b612f0",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "d8f9c71497308230a0bac6802b996ba4dc08e3b639087435d6dda5a8e99f8239"
+  },
+  "kitay-chehly-zachet-obraztsa-v7": {
+    "publish_on": "2027-01-01",
+    "script_sha256": "7e4f9242b647b5f3887a98fcc09b1c6d1045b537fe1fd647d9c3ddd8c3b2a176",
+    "sha256": "435533712b748e674d78340b29a02f43eaa8dcb789c422bb3bc0991d98550bdb",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "d10246f4e4360bc716087b92205542b445dbfa4faa06276eefbb7aa07fa13921"
+  },
+  "hudi-vozvraty-dlina-rukava-v7": {
+    "publish_on": "2027-01-02",
+    "script_sha256": "38ada45bf8dca1dbcc67ab07bb7918ed6495aa9e354119bc621086bd8d01c059",
+    "sha256": "223e124129735ac07b0dcd007daf5956ae57ea93e395fdff5a7919e999f51cb9",
+    "duration": 30,
+    "reviewed_lines": 9,
+    "cover_sha256": "683069a2eebe9807760be998d45f0d4cdb3de82a4a1a06c555a3807d54c91415"
+  },
+  "divan-krovat-zapros-bez-vykupov-v7": {
+    "publish_on": "2027-01-03",
+    "script_sha256": "8f26d141fa259017758e569eb6f373b1b41a956ee0ab4366d47c66c9d64dcfb6",
+    "sha256": "3165a709c0542a10943d1ed02fb461b6021079fe1ad728082b132c7c1e3e8b23",
+    "duration": 55,
+    "reviewed_lines": 12,
+    "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
   }
 }

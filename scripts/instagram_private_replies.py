@@ -24,9 +24,8 @@ CTA = re.compile(r"(?<!\w)напишите\s+«(" + WORD + r")»\s+в\s+комм
 COMMENT_FIELDS = "id,text,timestamp,from,username,hidden,parent_id"
 MEDIA_FIELDS = ("id,caption,username,timestamp,media_type,media_product_type,"
                 "comments_count,comments.limit(5){" + COMMENT_FIELDS + "}")
-FALLBACK = ("Здравствуйте! Это Jupiter Agency. Вы оставили слово «{}». "
-            "Чтобы обсудить услугу из публикации, расскажите, пожалуйста, "
-            "какой у вас товар и какую задачу хотите решить?")
+# All new Reels and feed posts are editorial. Old templates cannot opt them in.
+EDITORIAL_FROM = dt.datetime.fromisoformat("2026-12-22T00:00:00+03:00")
 
 
 class Stop(Exception):
@@ -75,24 +74,24 @@ def single_word(text):
 
 
 def invitation_words(media, replies):
-    """No private replies on editorial digests, even if an old CTA slips in."""
+    """Reject editorial media and unknown keywords before looking up comments."""
     caption = (media.get("caption") or "").strip()
     kind = media.get("media_product_type")
     if kind not in {"REELS", "FEED"} or "jupiter" not in caption.casefold():
         return {}
+    if not media.get("timestamp") or instant(media["timestamp"]) >= EDITORIAL_FROM:
+        return {}
     if caption.casefold().startswith("дайджест jupiter"):
-        # Historical posts can keep their existing single-keyword behavior.
-        if (kind != "FEED" or not media.get("timestamp")
-                or instant(media["timestamp"]) >= instant("2026-12-22T00:00:00+03:00")):
+        if kind != "FEED":
             return {}
         try:
             edition = dt.datetime.strptime(caption.splitlines()[0].strip(), "Дайджест Jupiter Agency · %d.%m.%Y")
         except ValueError:
             return {}
-        if edition.date() >= dt.date(2026, 12, 22):
+        if edition.date() >= EDITORIAL_FROM.date():
             return {}
     matches = CTA.findall(caption)
-    if len(matches) != 1:
+    if len(matches) != 1 or fold(matches[0]) not in replies:
         return {}
     return {fold(matches[0]): matches[0].upper()}
 
@@ -307,11 +306,11 @@ def choose(ig, media, words, start, boundary, end):
 
 
 def poll(ig, state, now, live=False, recent_since=None):
-    replies = templates()
-    end = now.astimezone(UTC).replace(microsecond=0) - dt.timedelta(seconds=3)
-    if live and not state.value["enabled"]:
+    if not state.value["enabled"]:
         print("Private replies paused")
         return
+    replies = templates()
+    end = now.astimezone(UTC).replace(microsecond=0) - dt.timedelta(seconds=3)
     if live and end <= state.start:
         print("Waiting for activation")
         return
@@ -350,7 +349,7 @@ def poll(ig, state, now, live=False, recent_since=None):
             raise Stop("Unusual volume. Check before replying")
         state.reserve(mid, end)
         for cid, word in ids:
-            reply = replies.get(word, FALLBACK.format(words[word]))
+            reply = replies[word]
             try:
                 ig.send(cid, reply)
                 sent += 1

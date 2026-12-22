@@ -11,8 +11,8 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from reels.timing import DURATIONS, FPS, timing
-from instagram_publish import BOT_CTA, git, graph_base, graph_error, http
+from reels.timing import DURATIONS, FPS, check_editorial, timing
+from instagram_publish import git, graph_base, graph_error, http
 
 MSK = timezone(timedelta(hours=3))
 START = date(2026, 12, 11)
@@ -80,12 +80,12 @@ def next_script(now):
 
 
 def caption_for(script):
-    # Новые подписи уже содержат тематический CTA. Старые сохраняют исходный формат.
-    parts = [script["caption"]]
-    if not script.get("series"):
-        parts.append(BOT_CTA)
+    check_editorial(script)
     footer = "\n\nОзвучка создана с помощью ИИ.\n\n" + TAGS
-    return "\n\n".join(parts)[:2200 - len(footer)].rstrip() + footer
+    body = script["caption"].strip()
+    if len(body) + len(footer) > 2200:
+        raise ValueError("Сократите подпись Reels до публикации")
+    return body + footer
 
 
 def commit_and_push(message, *paths):

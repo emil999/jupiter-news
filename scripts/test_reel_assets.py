@@ -153,33 +153,41 @@ class AssetsTest(unittest.TestCase):
                     reel.check_upload(self.video, 55)
 
 
-class InvitationTest(unittest.TestCase):
+class EditorialTest(unittest.TestCase):
     def setUp(self):
-        self.offer = "В Jupiter подберём авторов и пришлём список с ценами. Напишите «БЛОГЕР» в комментариях."
-        self.script = dict(id="sample", publish_on="2026-12-23", series="test", caption=self.offer,
-                           scenes=[dict(view="close", title="Подбор блогеров", foot="Список с ценами",
-                                        label="Напишите в комментариях", price="«БЛОГЕР»")],
-                           voiceover=[dict(text="Напиши́те «бло́гер» в комментариях.",
-                                           caption="Напишите «блогер» в комментариях.")])
+        self.close = dict(view="close", title="Сумка для ноутбука", accent="Измерьте проём",
+                          foot="Сравните с шириной ноутбука")
+        self.last = dict(text="Прове́рьте разме́ры.", caption="Проверьте размеры.")
+        self.script = dict(id="sample", publish_on="2026-12-23", series="card",
+                           source="https://example.org/source", scenes=[self.close],
+                           voiceover=[self.last], caption="Из-за чего возвращают ваши сумки?")
 
-    def test_existing_assets_and_stress_marks(self):
-        review_reels.check_invitation(self.script)
-        review_reels.check_invitation(dict(publish_on="2026-12-22"))
+    def test_discussion_without_automatic_sales(self):
+        review_reels.check_editorial(self.script)
+        review_reels.check_editorial(dict(publish_on="2026-12-22"))
+        caption = reel.caption_for(self.script)
+        self.assertTrue(caption.startswith(self.script["caption"]))
+        self.assertIn("Озвучка создана с помощью ИИ", caption)
+        self.assertNotIn("://", caption)
+        self.assertNotIn("комментариях", caption)
 
-    def test_wrong_word_in_each_place_and_truncation(self):
-        close, last = self.script["scenes"][0], self.script["voiceover"][0]
+    def test_offer_in_any_scene_or_caption(self):
         for edit in [
-                dict(scenes=[dict(close, price="«КЛИК»")]),
-                dict(voiceover=[dict(last, text="Напишите «клик» в комментариях.")]),
-                dict(voiceover=[dict(last, caption="Напишите «клик» в комментариях.")]),
-                dict(caption=self.offer.replace("БЛОГЕР", "КЛИК")),
-                dict(caption=self.offer + "\n\n" + self.offer),
-                dict(caption="Я" * 2160 + "\n\n" + self.offer),
-                dict(caption=self.offer.replace("В Jupiter", "Мы"))]:
-            with self.subTest(field=next(iter(edit))), self.assertRaises(ValueError):
-                review_reels.check_invitation(dict(self.script, **edit))
+                dict(scenes=[dict(self.close, price="«ЗАМЕР»")]),
+                dict(scenes=[dict(self.close, label="Заказать")]),
+                dict(scenes=[dict(view="steps", rows=["Разбор в Jupiter"]), self.close]),
+                dict(scenes=[dict(self.close, foot="Оставьте заявку")]),
+                dict(studio=dict(deck="В Jupiter проверим карточку")),
+                dict(voiceover=[dict(text="Мы подберём фабрику."), self.last]),
+                dict(voiceover=[dict(self.last, text="Напиши́те «замер» в коммента́риях.")]),
+                dict(voiceover=[dict(self.last, caption="Пишите в Директ.")]),
+                dict(caption="Закажите аудит карточки."),
+                dict(caption="Ссылка в профиле."),
+                dict(caption="Юпитер поможет с рекламой."),
+                dict(offer="Аудит"), dict(keyword="КЛИК"), dict(cta={})]:
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                reel.caption_for(dict(self.script, **edit))
 
-    def test_missing_direct_template(self):
-        with patch.object(review_reels.replies, "templates", return_value={}):
-            with self.assertRaisesRegex(ValueError, "Директе"):
-                review_reels.check_invitation(self.script)
+    def test_do_not_silently_truncate_an_editorial_caption(self):
+        with self.assertRaises(ValueError):
+            reel.caption_for(dict(self.script, caption="Я" * 2200))

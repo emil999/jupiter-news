@@ -55,14 +55,36 @@ class Replies(unittest.TestCase):
                      "на-бор", "HАБОР", "", None, 12, "https://t.me/набор"]:
             self.assertEqual(dm.single_word(text), "")
 
-    def test_all_current_words(self):
-        texts = dm.templates()
-        words = ("НАБОР ПАРТИЯ ЧЕХОЛ СКИДКА КОРОБ ЗАМЕР ЗАПАС КЛИК СУМКА ФОТО ВЫПЛАТА "
-                 "ОБРАЗЕЦ РАЗМЕР ПОИСК КИТАЙ РАСЧЁТ РАЗБОР").split()
-        for w in words:
-            self.assertIn(dm.fold(w), texts)
-            self.assertIn("?", texts[dm.fold(w)])
-        self.assertEqual(len({texts[dm.fold(w)] for w in words}), len(words))
+    def test_retired_words_cannot_trigger_even_on_old_posts(self):
+        words = ("ЧЕХОЛ СКИДКА КОРОБ ЗАМЕР ЗАПАС КЛИК КИТАЙ ФОТО "
+                 "ВЫПЛАТА ОБРАЗЕЦ РАЗМЕР ПОИСК").split()
+        for word in words:
+            self.assertNotIn(dm.fold(word), dm.templates())
+            self.ig.media.return_value = [media(caption=f"Jupiter. Напишите «{word}» в комментариях.")]
+            self.ig.comments.return_value = [comment(text=word)]
+            self.poll()
+        self.api.assert_not_called()
+        self.ig.comments.assert_not_called()
+        self.ig.send.assert_not_called()
+
+    def test_no_new_sales_even_if_processing_enabled_and_old_caption_reused(self):
+        for kind in ("REELS", "FEED"):
+            for stamp in ("2026-12-21T21:00:00Z", "2026-12-23T12:00:00+03:00", None):
+                item = media(media_product_type=kind, timestamp=stamp)
+                self.assertEqual(dm.invitation_words(item, dm.templates()), {})
+                self.ig.media.return_value = [item]
+                self.poll(now=NOW + dt.timedelta(days=3))
+        self.ig.comments.assert_not_called()
+        self.ig.send.assert_not_called()
+        self.api.assert_not_called()
+
+    def test_paused_before_any_media_scan(self):
+        self.s.value["enabled"] = False
+        for live in (True, False):
+            self.poll(live)
+        self.ig.media.assert_not_called()
+        self.api.assert_not_called()
+        self.ig.send.assert_not_called()
 
     def test_caption_and_invitation_required(self):
         for caption in ("Набор от Jupiter", "Напишите «НАБОР» в комментариях", "Jupiter. Напишите в личку",
@@ -153,11 +175,13 @@ class Replies(unittest.TestCase):
                      caption="Дайджест Jupiter Agency · 21.12.2026\nНапишите «РАСЧЁТ» в комментариях.")
         self.assertFalse(dm.invitation_words(item, dm.templates()))
 
-    def test_future_word(self):
+    def test_unknown_word_does_not_send_a_fallback(self):
         self.ig.media.return_value = [media(caption="За консультацией Jupiter напишите «ПОЛКА» в комментариях.")]
         self.ig.comments.return_value = [comment(text="полка!")]
         self.poll()
-        self.ig.send.assert_called_once_with("200", dm.FALLBACK.format("ПОЛКА"))
+        self.ig.comments.assert_not_called()
+        self.ig.send.assert_not_called()
+        self.api.assert_not_called()
 
     def test_seven_days(self):
         self.poll(now=NOW + dt.timedelta(days=7))
