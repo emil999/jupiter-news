@@ -569,11 +569,14 @@
  },
  "2026-12-22-18-odin-artikul-vruchnuyu": {
   "publish_at": "2026-12-22 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18104610239553720"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001106765903919",
   "fingerprint": "a99c670508dd1fb756399086887047e003c7178400ce0a9c1aae32e6b7eb2b21",
-  "updated_at": "2026-12-22T18:03:07.814238+03:00"
+  "updated_at": "2026-12-22T18:03:12.563496+03:00",
+  "published_at": "2026-12-22T18:03:12.563496+03:00"
  }
 }
