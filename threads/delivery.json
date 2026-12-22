@@ -545,11 +545,14 @@
  },
  "2026-12-22-12-vozvraty-pleda": {
   "publish_at": "2026-12-22 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18130055839705793"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001046750903919",
   "fingerprint": "5369583f4438d8a35d45f342a0b59289c9b2c1abd20a2339149307cf8d97a7cd",
-  "updated_at": "2026-12-22T12:03:16.049382+03:00"
+  "updated_at": "2026-12-22T12:03:21.843171+03:00",
+  "published_at": "2026-12-22T12:03:21.843171+03:00"
  }
 }
