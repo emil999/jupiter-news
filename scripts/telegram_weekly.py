@@ -18,6 +18,8 @@ from telegram_bot import CHANNEL, BotRejected, Telegram, retry_read
 
 MSK = ZoneInfo("Europe/Moscow")
 DRAFT = Path("telegram/weekly.json")
+COVER = Path(__file__).resolve().parents[1] / "telegram" / "weekly-cover.jpg"
+COVER_SHA256 = "f25eee155d8f9c8f2805757b4cd126507a4d236d2d90eaae52031f8145b74b82"
 STATE = Path("telegram/weekly_state.json")
 FEED = "https://t.me/s/" + CHANNEL[1:]
 BASE = "https://t.me/" + CHANNEL[1:] + "/"
@@ -143,9 +145,17 @@ def render(doc, posts=None):
               f'Посчитать прибыль с продажи: <a href="{destination(CALC, "profit")}">калькулятор юнит-экономики</a>')
     message = "\n\n".join([f"<b>{HEADLINE}</b>", "\n".join(lines), footer, FORWARD])
     plain = html.unescape(re.sub(r"<[^>]*>", "", message))
-    if len(plain.encode("utf-16-le")) // 2 > 4096:
-        raise ValueError("Превышен лимит сообщения Telegram")
+    if len(plain.encode("utf-16-le")) // 2 > 1024:
+        raise ValueError("Подпись к фото длиннее 1024 знаков после разбора HTML")
     return message
+
+
+def cover():
+    """Use only the reviewed 1280 × 720 image. Fail before reserving a send."""
+    photo = COVER.read_bytes()
+    if hashlib.sha256(photo).hexdigest() != COVER_SHA256:
+        raise ValueError("Проверьте файл обложки дайджеста Telegram")
+    return photo
 
 
 def git(*args):
@@ -153,7 +163,7 @@ def git(*args):
 
 
 def save(state, key, record):
-    """Push a pending reservation before contacting sendMessage. Never force-push."""
+    """Push a pending reservation before contacting Telegram. Never force-push."""
     state[key] = record
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     git("add", "--", str(STATE))
@@ -232,6 +242,7 @@ def publish(doc, state, clock=lambda: datetime.now(MSK), *, catchup=False):
         raise RuntimeError("Выпуск уже зарезервирован, проверьте историю канала. Повтор заблокирован.")
     if not catchup:
         message = render(doc, posts)
+        photo = cover()
     bot = Telegram()
     chat_id = bot.verify()
     if catchup and clock() >= CATCHUP_TIME + timedelta(minutes=1):
@@ -244,8 +255,13 @@ def publish(doc, state, clock=lambda: datetime.now(MSK), *, catchup=False):
     elif not due(start, clock()):
         raise RuntimeError("Окно публикации уже закрыто")
     try:
-        result = bot.call("sendMessage", chat_id=chat_id, text=message, parse_mode="HTML",
-                          link_preview_options={"is_disabled": True})
+        if catchup:
+            # Preserve the one previously approved, dated text-only recovery.
+            result = bot.call("sendMessage", chat_id=chat_id, text=message, parse_mode="HTML",
+                              link_preview_options={"is_disabled": True})
+        else:
+            result = bot.call("sendPhoto", chat_id=chat_id, photo=photo,
+                              caption=message, parse_mode="HTML")
     except BotRejected:
         save(state, key, {"status": "rejected", "at": now.isoformat()})
         raise
@@ -271,8 +287,10 @@ def main():
         state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.is_file() else {}
         publish(doc, state, catchup=catchup_push())
     elif args.preview:
+        cover()
         print(render(doc))
     else:
+        cover()
         render(doc, sources(start))
         print(f"::notice::Подтверждены восемь ссылок на публикации {CHANNEL} за неделю {start}.")
 

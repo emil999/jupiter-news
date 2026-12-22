@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import secrets
 import sys
 import time
 import urllib.error
@@ -55,6 +56,21 @@ def retry_read(label, fetch):
     raise RuntimeError(f"Нет однозначного ответа Telegram на {label}")
 
 
+def photo_form(*, chat_id, caption, parse_mode, photo):
+    """Attach the JPEG itself so the Bot API needs no public image host."""
+    boundary = secrets.token_hex(24)
+    parts = []
+    for field, value in (("chat_id", chat_id), ("caption", caption), ("parse_mode", parse_mode)):
+        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n'
+                      f'{value}\r\n').encode("utf-8"))
+    parts.extend([
+        (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="weekly.jpg"\r\n'
+         'Content-Type: image/jpeg\r\n\r\n').encode("ascii"),
+        photo, f"\r\n--{boundary}--\r\n".encode("ascii"),
+    ])
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
 class Telegram:
     def __init__(self):
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -64,14 +80,17 @@ class Telegram:
             raise RuntimeError("Проверьте формат TELEGRAM_BOT_TOKEN")
 
     def call(self, method, **params):
-        data = json.dumps(params, ensure_ascii=False).encode()
+        if method == "sendPhoto" and isinstance(params.get("photo"), bytes):
+            data, content_type = photo_form(**params)
+        else:
+            data, content_type = json.dumps(params, ensure_ascii=False).encode(), "application/json"
         request = urllib.request.Request(
             f"https://api.telegram.org/bot{self.token}/{method}", data=data,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": content_type},
         )
         if method in READ_METHODS:
             return retry_read(method, lambda: self._request(request, method, reading=True))
-        # Never retry sendMessage here, including on 429, 5xx or malformed JSON.
+        # Never retry a send here, including on 429, 5xx or malformed JSON.
         try:
             return self._request(request, method, reading=False)
         except TRANSPORT_ERRORS:

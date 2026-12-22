@@ -1,4 +1,4 @@
-"""Network-free tests, including delivery with a lost sendMessage response."""
+"""Network-free tests, including delivery with a lost sendPhoto response."""
 import hashlib
 import io
 import json
@@ -72,6 +72,14 @@ class WeeklyTests(Fixture, unittest.TestCase):
                 item[key] = value
                 weekly.render(self.issue, self.posts)
             item[key] = prev
+
+    def test_caption_limit_is_applied_after_html(self):
+        for i, item in enumerate(self.issue["items"]):
+            item["title"] = str(i) + "&" * 79
+        self.assertEqual(weekly.render(self.issue).count("• "), 8)
+        self.issue["items"][0]["title"] = "🙋" * 200
+        with self.assertRaisesRegex(ValueError, "1024"):
+            weekly.render(self.issue)
 
     def test_requires_eight_news_newest_first(self):
         self.issue["items"].reverse()
@@ -147,6 +155,34 @@ class RetryTests(unittest.TestCase):
             self.open.assert_called_once()
             self.sleep.assert_not_called()
 
+    def test_binary_upload_keeps_caption_and_photo(self):
+        from email import policy
+        from email.parser import BytesParser
+        self.open.return_value = self.reply(message_id=7)
+        caption = '<b>Заголовок</b>' + '\n' + '<a href="https://t.me/jupiteragency/123">1 &amp; 2</a>'
+        jpeg = weekly.cover()
+        self.bot.call("sendPhoto", chat_id=-10, photo=jpeg, caption=caption, parse_mode="HTML")
+        self.open.assert_called_once()
+        req = self.open.call_args.args[0]
+        self.assertTrue(req.full_url.endswith("/sendPhoto"))
+        head = ("Content-Type: " + req.get_header("Content-type") + "\r\n\r\n").encode("ascii")
+        parts = BytesParser(policy=policy.default).parsebytes(head + req.data)
+        fields = {p.get_param("name", header="content-disposition"): p for p in parts.iter_parts()}
+        self.assertEqual(set(fields), {"caption", "chat_id", "photo", "parse_mode"})
+        self.assertEqual(fields["photo"].get_content_type(), "image/jpeg")
+        self.assertEqual(fields["photo"].get_payload(decode=True), jpeg)
+        self.assertEqual(fields["caption"].get_payload(decode=True).decode("utf-8"), caption)
+        self.assertEqual(fields["chat_id"].get_payload(), "-10")
+        self.assertEqual(fields["parse_mode"].get_payload(), "HTML")
+
+    def test_upload_timeout_does_not_send_text_or_retry(self):
+        self.open.side_effect = TimeoutError("123:abc")
+        with self.assertRaisesRegex(RuntimeError, "sendPhoto") as err:
+            self.bot.call("sendPhoto", chat_id=-10, photo=weekly.cover(), caption="Тема", parse_mode="HTML")
+        self.assertNotIn("123:abc", str(err.exception))
+        self.open.assert_called_once()
+        self.sleep.assert_not_called()
+
     def test_public_page_retry(self):
         fetch = Mock(side_effect=[TimeoutError(), '<div data-post="jupiteragency/1">'
                                   '<div class="tgme_widget_message_text">Пример</div>'
@@ -166,9 +202,12 @@ class DeliveryTests(Fixture, unittest.TestCase):
             order.append(record["status"])
 
         def send(method, **params):
-            self.assertEqual(method, "sendMessage")
+            self.assertEqual(method, "sendPhoto")
             self.assertEqual(params["chat_id"], -12345)
-            self.assertEqual(params["link_preview_options"], {"is_disabled": True})
+            self.assertEqual(params["caption"], weekly.render(self.issue))
+            self.assertEqual(params["photo"], weekly.cover())
+            self.assertEqual(params["parse_mode"], "HTML")
+            self.assertNotIn("text", params)
             order.append(method)
             if failure:
                 raise failure
@@ -184,7 +223,7 @@ class DeliveryTests(Fixture, unittest.TestCase):
         return order
 
     def test_exactly_once(self):
-        self.assertEqual(self.run_issue(), ["pending", "sendMessage", "sent"])
+        self.assertEqual(self.run_issue(), ["pending", "sendPhoto", "sent"])
         self.assertEqual(self.run_issue(), [])
         self.assertEqual(self.state[self.key]["message_id"], 100)
 
@@ -203,7 +242,14 @@ class DeliveryTests(Fixture, unittest.TestCase):
         with self.assertRaises(BotRejected):
             self.run_issue(BotRejected())
         self.assertEqual(self.state[self.key]["status"], "rejected")
-        self.assertEqual(self.run_issue(), ["pending", "sendMessage", "sent"])
+        self.assertEqual(self.run_issue(), ["pending", "sendPhoto", "sent"])
+
+    def test_invalid_cover_stops_before_reservation(self):
+        with patch.object(weekly.Path, "read_bytes", return_value=b"not a jpeg"), self.assertRaises(ValueError):
+            self.run_issue()
+        self.assertEqual(self.state, {})
+        self.bot.call.assert_not_called()
+        self.bot.verify.assert_not_called()
 
     def test_no_send_without_reservation(self):
         with self.assertRaisesRegex(RuntimeError, "push failed"):
@@ -303,7 +349,7 @@ class CatchupTests(Fixture, unittest.TestCase):
         with patch("sys.stdout", new_callable=io.StringIO):
             weekly.publish(self.issue, self.state, lambda: at("2026-12-20T21:00"))
         self.bot.call.assert_called_once()
-        self.assertTrue(self.bot.call.call_args.kwargs["text"].startswith(f"<b>{weekly.HEADLINE}</b>"))
+        self.assertTrue(self.bot.call.call_args.kwargs["caption"].startswith(f"<b>{weekly.HEADLINE}</b>"))
         self.assertIn("2026-12-14", self.state)
 
     def test_only_dedicated_signal_on_main(self):
