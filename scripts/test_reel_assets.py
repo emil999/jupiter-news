@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import instagram_reel as reel
+import review_reels
 
 
 class AssetsTest(unittest.TestCase):
@@ -150,3 +151,35 @@ class AssetsTest(unittest.TestCase):
                                                      else [video, stream]})
                 with self.assertRaises(ValueError):
                     reel.check_upload(self.video, 55)
+
+
+class InvitationTest(unittest.TestCase):
+    def setUp(self):
+        self.offer = "В Jupiter подберём авторов и пришлём список с ценами. Напишите «БЛОГЕР» в комментариях."
+        self.script = dict(id="sample", publish_on="2026-12-23", series="test", caption=self.offer,
+                           scenes=[dict(view="close", title="Подбор блогеров", foot="Список с ценами",
+                                        label="Напишите в комментариях", price="«БЛОГЕР»")],
+                           voiceover=[dict(text="Напиши́те «бло́гер» в комментариях.",
+                                           caption="Напишите «блогер» в комментариях.")])
+
+    def test_existing_assets_and_stress_marks(self):
+        review_reels.check_invitation(self.script)
+        review_reels.check_invitation(dict(publish_on="2026-12-22"))
+
+    def test_wrong_word_in_each_place_and_truncation(self):
+        close, last = self.script["scenes"][0], self.script["voiceover"][0]
+        for edit in [
+                dict(scenes=[dict(close, price="«КЛИК»")]),
+                dict(voiceover=[dict(last, text="Напишите «клик» в комментариях.")]),
+                dict(voiceover=[dict(last, caption="Напишите «клик» в комментариях.")]),
+                dict(caption=self.offer.replace("БЛОГЕР", "КЛИК")),
+                dict(caption=self.offer + "\n\n" + self.offer),
+                dict(caption="Я" * 2160 + "\n\n" + self.offer),
+                dict(caption=self.offer.replace("В Jupiter", "Мы"))]:
+            with self.subTest(field=next(iter(edit))), self.assertRaises(ValueError):
+                review_reels.check_invitation(dict(self.script, **edit))
+
+    def test_missing_direct_template(self):
+        with patch.object(review_reels.replies, "templates", return_value={}):
+            with self.assertRaisesRegex(ValueError, "Директе"):
+                review_reels.check_invitation(self.script)

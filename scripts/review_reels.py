@@ -8,6 +8,36 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import instagram_reel as reel
+import instagram_private_replies as replies
+
+
+def check_invitation(script):
+    """Check the final invitation against the caption the publisher will send."""
+    if script.get("publish_on", "") < "2026-12-23":
+        return
+    key = script["id"]
+    close = (script.get("scenes") or [{}])[-1]
+    match = re.fullmatch(r"«([А-ЯЁ]{3,24})»", close.get("price", ""))
+    if (close.get("view") != "close" or close.get("label") != "Напишите в комментариях"
+            or not match or not all(close.get(k, "").strip() for k in ("title", "foot"))):
+        raise ValueError(f"{key}: проверьте услугу, результат и слово в финальном кадре")
+    word = match[1]
+    templates = replies.templates()
+    if replies.fold(word) not in templates:
+        raise ValueError(f"{key}: для слова {word} нет ответа в Директе")
+    last = (script.get("voiceover") or [{}])[-1]
+    for field in ("text", "caption"):
+        line = last.get(field, "").replace("\u0301", "")
+        spoken = re.findall(r"(?:на)?пишите\s+«([а-яё]{3,24})»\s+в\s+комментариях\b", line, re.I)
+        if [w.upper() for w in spoken] != [word]:
+            raise ValueError(f"{key}: проверьте слово {word} в последней реплике ({field})")
+    caption = script.get("caption", "").strip()
+    offer = caption.split("\n\n")[-1]
+    media = dict(media_product_type="REELS", caption=reel.caption_for(script))
+    if ("jupiter" not in offer.casefold() or not offer.endswith(f"Напишите «{word}» в комментариях.")
+            or not media["caption"].startswith(caption)
+            or replies.invitation_words(media, templates) != {replies.fold(word): word}):
+        raise ValueError(f"{key}: проверьте предложение Jupiter и слово {word} в подписи")
 
 
 def review(directory, ids, scripts, posted):
@@ -17,6 +47,7 @@ def review(directory, ids, scripts, posted):
         if key in posted or key in rows or not re.fullmatch("[a-z0-9-]+", key):
             raise ValueError(f"{key}: повторное утверждение запрещено")
         script = scripts[key]
+        check_invitation(script)
         path = directory / (key+".mp4")
         duration, _ = reel.timing(script)
         reel.check_upload(path, duration)
@@ -53,6 +84,7 @@ def verify(scripts, posted, days):
             continue
         if day in ready or reel.series_for(reel.date.fromisoformat(day)) != script["series"]:
             raise ValueError(f"{day}: проверьте дату и рубрику")
+        check_invitation(script)
         reel.approved_file(script)
         ready.add(day)
         print(day, script["id"], "OK")
