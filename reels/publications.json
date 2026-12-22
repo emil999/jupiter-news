@@ -129,5 +129,14 @@
     "duration": 30,
     "video_sha256": "40779bad042a2fe287f161a9dc68650bd7238ce4c18544ac67ba5c3fc87f75b8",
     "permalink": "https://www.instagram.com/reel/DhNLL9AhmSS/"
+  },
+  "kitay-bloknot-zapas-v5": {
+    "media_id": "17962845552293643",
+    "published_at": "2026-12-22T09:46:57+0000",
+    "series": "china",
+    "publish_on": "2026-12-22",
+    "duration": 55,
+    "video_sha256": "cf3551b29d7033bf984a0cc59d92d105d0eb9d258055a6a49619225c54beceef",
+    "permalink": "https://www.instagram.com/reel/DhPw0uHBviW/"
   }
 }
