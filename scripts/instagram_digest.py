@@ -14,7 +14,7 @@ from urllib.parse import quote, urlencode, urlparse
 from channel_check import FEED, matches, public_feed, telegram
 import instagram_card
 from instagram_publish import COVER_URL, MAX_AGE, POSTED, QUEUES, caption as legacy_caption
-from instagram_publish import CHINA_CTA, git, graph_base, graph_error, http, is_china, safe_id
+from instagram_publish import git, graph_base, graph_error, http, is_china, safe_id
 
 
 MSK = timezone(timedelta(hours=3))
@@ -167,9 +167,9 @@ def prepared_covers(posts):
     """For missing covers only, require independent full-text evidence from Telegram."""
     rows = None
     for post in posts:
-        needs_offer = instagram_card.requires_offer(post)
-        if needs_offer and not instagram_card.draft(post):
-            print(f"::warning::{post['id']} — проверьте слайд, услугу и слово. Отложено.")
+        editorial = instagram_card.editorial_only(post)
+        if editorial and not instagram_card.draft(post):
+            print(f"::warning::{post['id']} — нужен редакционный слайд без рекламы. Отложено.")
             yield post, None, True
             continue
         if "instagram" in post and not instagram_card.draft(post):
@@ -194,23 +194,24 @@ def prepared_covers(posts):
                     invalid, data = True, None
             else:
                 print(f"{post['id']} — нет подтверждения в Telegram, ждём")
-        elif needs_offer or (cover_format(data) == "4:5" and instagram_card.draft(post)):
+        elif editorial or (cover_format(data) == "4:5" and instagram_card.draft(post)):
             try:
                 rendered = instagram_card.render(post)
                 if cover_format(rendered) != "4:5":
                     raise ValueError("Invalid generated JPEG")
                 data = rendered
             except (ImportError, ValueError, OSError, KeyError) as exc:
-                if needs_offer:
+                if editorial:
                     data, invalid = None, True
-                    print(f"::warning::{post['id']} — не собран слайд с услугой ({type(exc).__name__})")
+                    print(f"::warning::{post['id']} — не собран редакционный слайд ({type(exc).__name__})")
                 else:
                     print(f"::warning::{post['id']} — оставляем обложку сайта ({type(exc).__name__})")
         yield post, data, invalid
 
 
 def preview():
-    posts = candidates(datetime.now(MSK), set(load_json(POSTED, [])))
+    now = clock()
+    posts = edition_posts(now.date(), candidates(now, set(load_json(POSTED, []))))
     ready = 0
     checked = []
     for post, data, _ in prepared_covers(posts):
@@ -220,7 +221,7 @@ def preview():
                 checked.append(post)
             print(f"{post['id']} — готово, {cover_format(data)}")
     if checked:
-        caption = digest_caption(clock().date(), checked)
+        caption = digest_caption(now.date(), checked)
         print(f"Символов в подписи: {len(caption)}")
     print(f"Предварительно готово {ready} из {len(posts)}. Отправки нет.")
 
@@ -230,6 +231,8 @@ def detail_for(items):
     if len(items) != 1:
         return None
     post, data = items[0]
+    if instagram_card.editorial_only(post):
+        return None  # Do not attach an unchecked extra image to a new edition.
     detail = Path("ig/digest-details") / (safe_id(post["id"]) + ".jpg")
     if detail.is_file():
         ratio = cover_format(detail.read_bytes())
@@ -372,69 +375,35 @@ def candidates(now, posted):
     return [p for _, p in sorted(by_id.values(), key=lambda entry: (entry[0], entry[1]["id"]))]
 
 
-def service_invitation(posts):
-    """Offer one relevant next step for the whole edition."""
-    if not posts:
-        return ""
-    china = [bool(p.get("_china") or is_china(p)) for p in posts]
-    if all(china):
-        return ("Нужна закупка из Китая? Напишите «КИТАЙ» в комментариях. "
-                "В Jupiter подберём фабрику и рассчитаем стоимость партии до вашего склада.")
-    if any(china):
-        return ("Сколько останется с товара после закупки, доставки и расходов площадки? "
-                "Чтобы заказать расчёт в Jupiter, напишите «РАСЧЁТ» в комментариях.")
-    return ("Хотите разобрать продажи своего магазина с Jupiter? "
-            "Напишите «РАЗБОР» в комментариях. Проверим, какие расходы влияют на прибыль с выкупа.")
+def edition_posts(day, posts):
+    # The rule also covers material carried over from a previous day.
+    if day.isoformat() >= instagram_card.EDITORIAL_FROM:
+        return [dict(post, _editorial=True) for post in posts]
+    return posts
 
 
 def digest_caption(day, posts, details=True):
-    """Keep title, context and action together. Never lead with a detached calculation."""
+    """Use only the slide copy and its source for new editions."""
     header = DIGEST_PREFIX + day.strftime("%d.%m.%Y")
     blocks, choices = [], []
-    words = set()
-    for index, post in enumerate(posts, 1):
+    for index, post in enumerate(edition_posts(day, posts), 1):
         china = post.get("_china") or is_china(post)
         slide = instagram_card.copy_for(post)
-        source = post.get("source") or urlparse(post.get("link", "")).hostname or "источник не указан"
+        source = (instagram_card.editorial_source(post) if instagram_card.editorial_only(post)
+                  else post.get("source") or urlparse(post.get("link", "")).hostname or "источник не указан")
         heading = f"{index}. " + ("Закупки в Китае · " if china else "") + slide.title
-        # Reserve a complete line for every service before fitting optional detail.
-        # The same minimum is used when counting which slides fit in an edition.
-        line = ""
-        if slide.keyword and slide.keyword not in words:
-            words.add(slide.keyword)
-            line = slide.invitation
-        blocks.append([heading, "", "Источник · " + " ".join(source.split()), "", line])
+        blocks.append([heading, "", "Источник · " + " ".join(source.split())])
         if not details:
             continue
         fact = slide.fact
         if slide.kind == "example" and fact and "условный пример" not in fact.lower():
             fact = "Условный пример. " + fact
-        if len(posts) == 1 and not instagram_card.draft(post):
-            paragraphs = list(instagram_card.paragraphs(post))
-            if (day < date(2026, 12, 21) and china and
-                    re.search(r"t\.me/|\bбот(?:а|е|у|ом)?\b", post["text"], re.I)):
-                paragraphs.append(CHINA_CTA)
-            full = "\n\n".join(paragraphs)
-            if full and len("\n\n".join([header, heading, full, blocks[-1][2]])) <= 2200:
-                fact = full
-        choices.append((fact, slide.action, slide.offer))
+        choices.append((fact, slide.action))
 
     def formatted():
-        return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks]) + invitation
+        return "\n\n".join([header] + ["\n".join(filter(None, b)) for b in blocks])
 
-    # An invitation must never displace a slide or its source. Preserve existing
-    # captions for previous editions, including pending overnight recoveries.
-    invitation = ""
-    if details and not words and day >= date(2026, 12, 21) and posts:
-        footer = "\n\n" + service_invitation(posts)
-        if len(formatted()) + len(footer) <= 2200:
-            invitation = footer
-
-    # The offer and action remain visible in full on each slide, even if a
-    # large carousel only has room for headlines, sources and keywords.
-    for block, (_, _, offer) in zip(blocks, choices):
-        if offer and len(formatted()) + len(offer) + 1 <= 2200:
-            block[3] = offer
+    # Reserve room for every title and source, then complete facts before any actions.
     for field in range(2):
         for block, pair in zip(blocks, choices):
             part = pair[field]
@@ -584,7 +553,7 @@ def prepare_edition(now, day, graph, recent, state, posted):
         persist(state, posted)
     groups = {}
     invalid = 0
-    eligible = [p for p in posts if p["id"] not in recovered]
+    eligible = edition_posts(day, [p for p in posts if p["id"] not in recovered])
     for post, data, rejected in prepared_covers(eligible):
         if data is None:
             invalid += int(rejected)
@@ -658,6 +627,9 @@ def run(now, graph, edition=None):
     if not pending:
         pending = prepare_edition(now, day, graph, recent, state, posted)
 
+    if (day.isoformat() >= instagram_card.EDITORIAL_FROM
+            and instagram_card.PROMOTION.search(pending.get("caption", ""))):
+        raise RuntimeError("В подписи подготовленного дайджеста найден призыв. Отправка остановлена")
     cid = pending["creation_id"]
     wait_ready(graph, [cid])
     print(f"Контейнер {cid} готов к выпуску {day} в 21:30 МСК.", flush=True)

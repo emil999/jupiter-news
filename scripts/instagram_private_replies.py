@@ -75,24 +75,26 @@ def single_word(text):
 
 
 def invitation_words(media, replies):
-    """Multiple invitations are valid only in our dated feed digest."""
-    caption = media.get("caption") or ""
+    """No private replies on editorial digests, even if an old CTA slips in."""
+    caption = (media.get("caption") or "").strip()
     kind = media.get("media_product_type")
     if kind not in {"REELS", "FEED"} or "jupiter" not in caption.casefold():
         return {}
+    if caption.casefold().startswith("дайджест jupiter"):
+        # Historical posts can keep their existing single-keyword behavior.
+        if (kind != "FEED" or not media.get("timestamp")
+                or instant(media["timestamp"]) >= instant("2026-12-22T00:00:00+03:00")):
+            return {}
+        try:
+            edition = dt.datetime.strptime(caption.splitlines()[0].strip(), "Дайджест Jupiter Agency · %d.%m.%Y")
+        except ValueError:
+            return {}
+        if edition.date() >= dt.date(2026, 12, 22):
+            return {}
     matches = CTA.findall(caption)
-    if len(matches) == 1:
-        return {fold(matches[0]): matches[0].upper()}
-    if not (2 <= len(matches) <= 10 and kind == "FEED" and re.match(
-            r"^Дайджест Jupiter Agency · \d{2}\.\d{2}\.\d{4}\n", caption)):
+    if len(matches) != 1:
         return {}
-    # Only complete, generated CTA lines for known services. Do not treat
-    # quoted words in the editorial copy as requests.
-    lines = re.findall(r"^Напишите «([А-ЯЁ]{3,24})» в комментариях\.$", caption, re.M)
-    words = {fold(word): word for word in lines}
-    if lines != matches or len(words) != len(matches) or not words.keys() <= replies.keys():
-        return {}
-    return words
+    return {fold(matches[0]): matches[0].upper()}
 
 
 def templates():

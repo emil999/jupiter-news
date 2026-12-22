@@ -439,79 +439,61 @@ class SlideCopyTests(unittest.TestCase):
         self.assertIn("30 ₽", slide.fact)
         self.assertNotIn("боте", slide.fact)
 
-    def test_one_invitation_matches_the_whole_edition(self):
-        day = date(2026, 12, 21)
-        news = dict(self.post, instagram=self.card)
-        china = dict(news, id="2026-12-21-china-bag", source="Jupiter Agency")
-        for posts, word in (([news], "РАЗБОР"), ([china, china], "КИТАЙ"),
-                            ([news, china], "РАСЧЁТ"), ([china, news], "РАСЧЁТ")):
-            caption = digest.digest_caption(day, posts)
-            self.assertEqual(caption.count("в комментариях"), 1)
-            self.assertIn(f"«{word}»", caption)
-            self.assertEqual(caption.count(self.card["action"]), len(posts))
-            self.assertEqual(caption.count("Источник · "), len(posts))
-            self.assertNotIn("в комментариях", digest.digest_caption(day, posts, details=False))
-            self.assertNotIn("в комментариях", digest.digest_caption(self.day, posts))
-        old = dict(china, text="Проверьте шов.\n\nОставьте заявку в боте.")
-        old.pop("instagram")
-        caption = digest.digest_caption(day, [old])
-        self.assertIn("«КИТАЙ»", caption)
-        self.assertNotIn("«+»", caption)
-        self.assertNotIn("боте", caption)
+    def test_editorial_only_even_for_one_item_or_a_carryover(self):
+        import instagram_private_replies as dm
+        day = date(2026, 12, 22)
+        other = "На сайте Jupiter закажите подбор авторов. Напишите «БЛОГЕР» в комментариях."
+        news = dict(self.post, instagram=self.card, text=self.post["text"]+"\n\n"+other,
+                    vk={"action": other}, takeaway=other)
+        china = dict(news, id="2026-12-22-china-bag", source="Jupiter Agency")
+        for posts in ([news], [china], [news, china], [china, news] * 5):
+            for details in (True, False):
+                caption = digest.digest_caption(day, posts, details)
+                self.assertLessEqual(len(caption), 2200)
+                self.assertEqual(caption.count("Источник · "), len(posts))
+                self.assertNotRegex(caption, "комментари|БЛОГЕР|РАЗБОР|КИТАЙ|РАСЧЁТ|закажите|подбор авторов")
+                self.assertFalse(dm.invitation_words(dict(caption=caption, media_product_type="FEED"),
+                                                     dm.templates()))
+                if details and len(posts) <= 2:
+                    self.assertEqual(caption.count(self.card["action"]), len(posts))
+        self.assertNotIn("_editorial", news)
 
-    def test_invitation_never_excludes_a_source_or_overruns_limit(self):
-        day = date(2026, 12, 21)
+    def test_only_editorial_drafts_are_valid(self):
+        for invalid in [dict(keyword="БЛОГЕР"), dict(offer="В Jupiter подберём авторов."),
+                        dict(action="Напишите «БЛОГЕР» в комментариях."),
+                        dict(title="Закажите услуги Jupiter"), dict(action="Оставьте заявку."),
+                        dict(fact="Подберём поставщика."), dict(action="Напишите в Директ.")]:
+            item = dict(self.post, created_at="2026-12-22T16:00:00+03:00",
+                        instagram={**self.card, **invalid})
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(digest.instagram_card.draft(item))
+                self.assertEqual(list(digest.prepared_covers([item])), [(item, None, True)])
+                with self.assertRaises(ValueError):
+                    digest.digest_caption(date(2026, 12, 22), [item])
+        for item in (self.post, dict(self.post, instagram=self.card, source="Оставьте заявку")):
+            with self.assertRaises(ValueError):
+                digest.digest_caption(date(2026, 12, 22), [item])
+
+    def test_new_editorial_cover_replaces_any_host_image_and_excludes_attachments(self):
+        day = date(2026, 12, 22)
+        item, = digest.edition_posts(day, [dict(self.post, instagram=self.card)])
+        portrait = jpeg_header(1080, 1350)
+        with (patch.object(digest, "cover", side_effect=[jpeg_header(1080, 1080), portrait]),
+              patch.object(digest.instagram_card, "render", side_effect=[portrait, ValueError()]),
+              patch.object(digest.Path, "is_file", return_value=True)):
+            self.assertEqual(list(digest.prepared_covers([item, item])),
+                             [(item, portrait, False), (item, None, True)])
+            self.assertIsNone(digest.detail_for([(item, portrait)]))
+
+    def test_sources_survive_caption_limit(self):
+        day = date(2026, 12, 22)
         post = dict(self.post, instagram=self.card, source="длинный источник " * 7)
         caption = digest.digest_caption(day, [post] * 10)
         self.assertLessEqual(len(caption), 2200)
         self.assertEqual(caption.count("Источник · "), 10)
-        self.assertEqual(caption.count("«РАЗБОР»"), 1)
         bare = digest.digest_caption(day, [post], details=False)
         post["source"] += "ю" * (2200 - len(bare) - 1)
         self.assertEqual(digest.digest_caption(day, [post]), digest.digest_caption(day, [post], details=False))
-
-    def offer_post(self, word="БЛОГЕР"):
-        return dict(self.post, created_at="2026-12-22T16:00:00+03:00",
-                    instagram=dict(self.card, offer="В Jupiter проверим аудиторию и подберём авторов с ценами.",
-                                   keyword=word))
-
-    def test_keyword_matches_caption_and_survives_full_digest(self):
-        import instagram_private_replies as dm
-        day = date(2026, 12, 22)
-        posts = [self.offer_post(w) for w in
-                 "СВЕРКА КАБЕЛЬ БЛОГЕР КИТАЙ СКИДКА РАЗМЕР ЗАПАС КЛИК ФОТО РАСЧЁТ".split()]
-        caption = digest.digest_caption(day, posts)
-        self.assertLessEqual(len(caption), 2200)
-        self.assertEqual(caption.count("Источник · "), len(posts))
-        self.assertEqual(caption.count("в комментариях"), len(posts))
-        words = dm.invitation_words(dict(caption=caption, media_product_type="FEED"), dm.templates())
-        for post in posts:
-            slide = digest.instagram_card.draft(post)
-            self.assertEqual(caption.count(slide.invitation), 1)
-            self.assertEqual(words[dm.fold(slide.keyword)], slide.keyword)
-        one = digest.digest_caption(day, [posts[2], posts[2]])
-        self.assertEqual(one.count("«БЛОГЕР»"), 1)
-        self.assertNotIn("«РАЗБОР»", one)
-        self.assertIn(posts[2]["instagram"]["offer"], one)
-
-    def test_new_slides_need_a_valid_offer_and_reply(self):
-        for invalid in [dict(keyword="БЛОГЕРЫЫ"), dict(keyword="2"), dict(offer=""), dict(keyword=None),
-                        dict(offer="В Jupiter напишите в комментариях"), dict(offer="Jupiter 100%"),
-                        dict(offer="Jupiter " + "А"*128), dict(offer="В Jupiter https://test")]:
-            post = self.offer_post()
-            post["instagram"].update(invalid)
-            self.assertIsNone(digest.instagram_card.draft(post))
-        post = self.offer_post()
-        post["instagram"] = dict(self.card)
-        self.assertEqual(list(digest.prepared_covers([post])), [(post, None, True)])
-
-    def test_offer_replaces_square_too_and_never_silently_disappears(self):
-        item = self.offer_post()
-        portrait = jpeg_header(1080, 1350)
-        with (patch.object(digest, "cover", return_value=jpeg_header(1080, 1080)),
-              patch.object(digest.instagram_card, "render", side_effect=[portrait, ValueError()])):
-            self.assertEqual(list(digest.prepared_covers([item, item])),
-                             [(item, portrait, False), (item, None, True)])
 
     def test_no_fallback_without_telegram_match(self):
         with (patch.object(digest, "cover", return_value=None),
