@@ -532,11 +532,14 @@
  },
  "2026-12-22-09-dve-daty-postavki": {
   "publish_at": "2026-12-22 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18123760591989475"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18001021877903919",
   "fingerprint": "b1da77e9d917d89f1592c3b1c4545b69d212b368df9af131d7b8522b483604d6",
-  "updated_at": "2026-12-22T09:03:17.488085+03:00"
+  "updated_at": "2026-12-22T09:03:23.193149+03:00",
+  "published_at": "2026-12-22T09:03:23.193149+03:00"
  }
 }
