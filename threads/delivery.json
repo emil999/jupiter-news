@@ -618,11 +618,14 @@
  },
  "2026-12-23-15-pervaya-sborka": {
   "publish_at": "2026-12-23 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18033970751945185"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001275110903919",
   "fingerprint": "3f5b883f9783de1bd71fd5d0387cc43e1957c35c09c462fc987f6d7a1c74bce6",
-  "updated_at": "2026-12-23T15:02:39.877939+03:00"
+  "updated_at": "2026-12-23T15:02:45.812565+03:00",
+  "published_at": "2026-12-23T15:02:45.812565+03:00"
  }
 }
