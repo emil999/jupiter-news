@@ -603,5 +603,14 @@
   "fingerprint": "6653b0663689038bbf75f5eb33227bfcd133c5796e8bfb317606916e5a192df5",
   "updated_at": "2026-12-23T09:08:44.448439+03:00",
   "published_at": "2026-12-23T09:08:00.891354+03:00"
+ },
+ "2026-12-23-12-svechi-dlya-podarkov": {
+  "publish_at": "2026-12-23 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001247474903919",
+  "fingerprint": "f0a3f11a29d1be171588c77ca52e67a76897902782a3659d51f7abc48a656113",
+  "updated_at": "2026-12-23T12:02:55.177977+03:00"
  }
 }
