@@ -630,11 +630,14 @@
  },
  "2026-12-23-18-slovo-pokupatelya": {
   "publish_at": "2026-12-23 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18077027303787076"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001302359903919",
   "fingerprint": "2b64affde4b823192e46e09332e38a1618665d701906c68b1feb8d14c107d67b",
-  "updated_at": "2026-12-23T18:03:21.038005+03:00"
+  "updated_at": "2026-12-23T18:03:25.314692+03:00",
+  "published_at": "2026-12-23T18:03:25.314692+03:00"
  }
 }
