@@ -593,11 +593,14 @@
  },
  "2026-12-23-09-skidka-na-print": {
   "publish_at": "2026-12-23 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18386259583214626"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18001225796903919",
   "fingerprint": "6653b0663689038bbf75f5eb33227bfcd133c5796e8bfb317606916e5a192df5",
-  "updated_at": "2026-12-23T09:07:56.420997+03:00"
+  "updated_at": "2026-12-23T09:08:00.891354+03:00",
+  "published_at": "2026-12-23T09:08:00.891354+03:00"
  }
 }
