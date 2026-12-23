@@ -642,11 +642,14 @@
  },
  "2026-12-23-21-data-na-oblozhke": {
   "publish_at": "2026-12-23 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18381643666243195"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001336874903919",
   "fingerprint": "3b2fc412c97735e6253588075c8aa554e1f2a639ebfe8f64c1079b82d4c33f77",
-  "updated_at": "2026-12-23T21:02:51.965703+03:00"
+  "updated_at": "2026-12-23T21:02:56.245204+03:00",
+  "published_at": "2026-12-23T21:02:56.245204+03:00"
  }
 }
