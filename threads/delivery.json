@@ -687,5 +687,14 @@
   "fingerprint": "a1030acc3b1cb16243fd4868f24c2228b2e12f375cc9ffcfd8bc11a6ee35b940",
   "updated_at": "2026-12-24T15:02:58.752134+03:00",
   "published_at": "2026-12-24T15:02:58.752134+03:00"
+ },
+ "2026-12-24-18-pokupayut-povtorno": {
+  "publish_at": "2026-12-24 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001504796903919",
+  "fingerprint": "179c3c1592d03f2debc48aeb672d1037b09a69fc2fa464b66e052e280ff43cd8",
+  "updated_at": "2026-12-24T18:02:46.575857+03:00"
  }
 }
