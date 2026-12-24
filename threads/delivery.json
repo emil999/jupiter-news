@@ -651,5 +651,14 @@
   "fingerprint": "3b2fc412c97735e6253588075c8aa554e1f2a639ebfe8f64c1079b82d4c33f77",
   "updated_at": "2026-12-23T21:02:56.245204+03:00",
   "published_at": "2026-12-23T21:02:56.245204+03:00"
+ },
+ "2026-12-24-09-kod-zapchasti": {
+  "publish_at": "2026-12-24 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001422353903919",
+  "fingerprint": "4a0f7741a9fa1bedf76c9b70cd4d2a754eb719f21ee1b32bda43fd6ba1ef3266",
+  "updated_at": "2026-12-24T09:03:02.521698+03:00"
  }
 }
