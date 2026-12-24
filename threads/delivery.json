@@ -663,5 +663,14 @@
   "fingerprint": "4a0f7741a9fa1bedf76c9b70cd4d2a754eb719f21ee1b32bda43fd6ba1ef3266",
   "updated_at": "2026-12-24T09:03:07.362734+03:00",
   "published_at": "2026-12-24T09:03:07.362734+03:00"
+ },
+ "2026-12-24-12-obshchaya-konversiya": {
+  "publish_at": "2026-12-24 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001446812903919",
+  "fingerprint": "ff21b460b83b96714e34f5aaa2a24f078cc4fb0bb85e3aa01bccfe1d25da955c",
+  "updated_at": "2026-12-24T12:02:53.960118+03:00"
  }
 }
