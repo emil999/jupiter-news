@@ -705,11 +705,11 @@
   "media_ids": [
    "18114297236630773"
   ],
-  "status": "replies_due",
-  "part": 0,
-  "container_id": "18001536890903919",
+  "status": "pending",
+  "part": 1,
+  "container_id": "18001536950903919",
   "fingerprint": "743441a0dca65437b8bac4ae219c69806a2e824f4ae07c15446d14edd046cf56",
-  "updated_at": "2026-12-24T21:02:51.453215+03:00",
+  "updated_at": "2026-12-24T21:03:29.194138+03:00",
   "published_at": "2026-12-24T21:02:51.453215+03:00"
  }
 }
