@@ -654,11 +654,14 @@
  },
  "2026-12-24-09-kod-zapchasti": {
   "publish_at": "2026-12-24 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18619953682071325"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001422353903919",
   "fingerprint": "4a0f7741a9fa1bedf76c9b70cd4d2a754eb719f21ee1b32bda43fd6ba1ef3266",
-  "updated_at": "2026-12-24T09:03:02.521698+03:00"
+  "updated_at": "2026-12-24T09:03:07.362734+03:00",
+  "published_at": "2026-12-24T09:03:07.362734+03:00"
  }
 }
