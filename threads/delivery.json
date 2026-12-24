@@ -690,11 +690,14 @@
  },
  "2026-12-24-18-pokupayut-povtorno": {
   "publish_at": "2026-12-24 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18134470315864526"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001504796903919",
   "fingerprint": "179c3c1592d03f2debc48aeb672d1037b09a69fc2fa464b66e052e280ff43cd8",
-  "updated_at": "2026-12-24T18:02:46.575857+03:00"
+  "updated_at": "2026-12-24T18:02:51.741838+03:00",
+  "published_at": "2026-12-24T18:02:51.741838+03:00"
  }
 }
