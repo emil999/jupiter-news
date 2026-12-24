@@ -678,11 +678,14 @@
  },
  "2026-12-24-15-zapis-ob-akcii": {
   "publish_at": "2026-12-24 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17974595921964454"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001476242903919",
   "fingerprint": "a1030acc3b1cb16243fd4868f24c2228b2e12f375cc9ffcfd8bc11a6ee35b940",
-  "updated_at": "2026-12-24T15:02:53.418594+03:00"
+  "updated_at": "2026-12-24T15:02:58.752134+03:00",
+  "published_at": "2026-12-24T15:02:58.752134+03:00"
  }
 }
