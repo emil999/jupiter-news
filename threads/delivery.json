@@ -761,5 +761,14 @@
   "fingerprint": "71e65f92f1b5d2d40a74ec04ba6170a4d0e5fb2a8e02e4bf41e834369082145b",
   "updated_at": "2026-12-25T18:03:40.333417+03:00",
   "published_at": "2026-12-25T18:02:57.142505+03:00"
+ },
+ "2026-12-25-21-molniya-v-perchatkah": {
+  "publish_at": "2026-12-25 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001782659903919",
+  "fingerprint": "25f4428b4ee9c141eb71a6dd72c0f485814d0360609cc26abead946f2347b9b9",
+  "updated_at": "2026-12-25T21:03:05.842566+03:00"
  }
 }
