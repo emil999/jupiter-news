@@ -724,5 +724,14 @@
   "fingerprint": "4ade3f0d487079e5fe7973842f0d3a9fbdfea16d73dd732f9ba05c93acb92418",
   "updated_at": "2026-12-25T09:02:10.138839+03:00",
   "published_at": "2026-12-25T09:02:10.138839+03:00"
+ },
+ "2026-12-25-12-pyat-vykupov": {
+  "publish_at": "2026-12-25 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001685444903919",
+  "fingerprint": "4a2023c3f952e4c343071b44724d7ceb54e8af9068bd8ac42c52634bbc5aea28",
+  "updated_at": "2026-12-25T12:02:56.243874+03:00"
  }
 }
