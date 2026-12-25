@@ -748,5 +748,14 @@
   "fingerprint": "2df46971b543841546e5472d8f1049bbf025b5be18ce15427eb508c38bd457b7",
   "updated_at": "2026-12-25T15:02:14.661859+03:00",
   "published_at": "2026-12-25T15:02:14.661859+03:00"
+ },
+ "2026-12-25-18-uspem-do-mashiny": {
+  "publish_at": "2026-12-25 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001749368903919",
+  "fingerprint": "71e65f92f1b5d2d40a74ec04ba6170a4d0e5fb2a8e02e4bf41e834369082145b",
+  "updated_at": "2026-12-25T18:02:51.895126+03:00"
  }
 }
