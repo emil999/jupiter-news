@@ -687,5 +687,61 @@
     "duration": 55,
     "reviewed_lines": 12,
     "cover_sha256": "f83b6df3a00d98502f5b7a111cd33ec791d11bb5a63bd1e502c7ff00cab8b1a5"
+  },
+  "market-bloknot-reys-porog": {
+    "publish_on": "2027-01-04",
+    "script_sha256": "a5e34d6aaac88198f2c087f262b5006ab346f9978387033b81cad428432344ae",
+    "sha256": "140ffdd827be4e3d187af37960d37abc30eb0e870364ff865cc8bf1cc0d01bcc",
+    "duration": 55,
+    "reviewed_lines": 11,
+    "cover_sha256": "4485cf57b8aa6c70ac90f15e68a8ddacd2e41b45e6c71c9d682ec0fc3bd39e10"
+  },
+  "kitay-sumki-porog-dostavki": {
+    "publish_on": "2027-01-05",
+    "script_sha256": "eb64ba11aeadb075705de166fc1c07f4bc631ecacdad62b9b339d8b046ef34b6",
+    "sha256": "d079300c9b1c50c15e6d62c8c7efa486e460232f645759da7a9ed914595338ee",
+    "duration": 55,
+    "reviewed_lines": 11,
+    "cover_sha256": "9300162ad878a1aed0856c4afeb100287b3d099196497fca9d5d99a86c5397e9"
+  },
+  "kruzhka-obem-do-kraya": {
+    "publish_on": "2027-01-06",
+    "script_sha256": "0af060a5d33f5892857873ee410daa7d963b585ae0345783fbb37962bcfeca80",
+    "sha256": "36cc84088b932576de8dc1351e9316b677f025988662e822597db5834058a708",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "24e7ae341c312865e1bb73cb6634e7bd397ecc5ca04c68ed4b4419ae120050fe"
+  },
+  "hranenie-hudi-dva-reysa": {
+    "publish_on": "2027-01-07",
+    "script_sha256": "559371d8d14492588da9461b84929caff5ec2c4cbaf42f9c25165a121a6b2f40",
+    "sha256": "13d130d32a6ac7137efd395ad2b78432cb6eeb722edd506efa1799d4265024eb",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "1a3e004b24510e32a97f404b435ef2002b7178b8923486291689dee129d190d7"
+  },
+  "kitay-kurs-ostatok-platezha": {
+    "publish_on": "2027-01-08",
+    "script_sha256": "382bb0ab9317e2129f25b319e0cbd4a212cdf3594421fef0361477f2e743d7de",
+    "sha256": "74a926d38bb4b5ec819faccbf54e764c9756f172291d18c5153013853fc9b7eb",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "00786bb94d39ea67e1cd577171f67c3591574ded67412ea5409fadac2537ef63"
+  },
+  "divan-nozhki-pod-sidenem": {
+    "publish_on": "2027-01-09",
+    "script_sha256": "34c3db8812935d0f0e97e4ed15dc03ef9ad74fdead46046b99e89db7c4d7d536",
+    "sha256": "bcee36e5e2ad8cf7aa37e99c006f40d3b5a38a416ce19fefa9d4553246363afc",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "a9d4cca2d3a0d01f2d240f22e7e964d15cb6a45f7edeb9a7167dc7f0df20e79b"
+  },
+  "kitay-molniya-proverka-do-otgruzki": {
+    "publish_on": "2027-01-10",
+    "script_sha256": "0cf510bdd9e74aee727889faaec33c426304831a3ece1f7c02faccb9c990ecd4",
+    "sha256": "e4ccf9ae3966c385ee51afb615cdb404d8ddc7dccc6ef20962fee4444b9f24de",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "cffd576d08ee42818b6a07ff580d58022c45a91b7f63d13bf7d39e86baf00421"
   }
 }
