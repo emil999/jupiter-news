@@ -727,11 +727,14 @@
  },
  "2026-12-25-12-pyat-vykupov": {
   "publish_at": "2026-12-25 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18196042195407665"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001685444903919",
   "fingerprint": "4a2023c3f952e4c343071b44724d7ceb54e8af9068bd8ac42c52634bbc5aea28",
-  "updated_at": "2026-12-25T12:02:56.243874+03:00"
+  "updated_at": "2026-12-25T12:03:01.381023+03:00",
+  "published_at": "2026-12-25T12:03:01.381023+03:00"
  }
 }
