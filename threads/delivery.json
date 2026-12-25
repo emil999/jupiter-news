@@ -712,5 +712,14 @@
   "fingerprint": "743441a0dca65437b8bac4ae219c69806a2e824f4ae07c15446d14edd046cf56",
   "updated_at": "2026-12-24T21:03:34.404614+03:00",
   "published_at": "2026-12-24T21:02:51.453215+03:00"
+ },
+ "2026-12-25-09-paket-dlya-korobki": {
+  "publish_at": "2026-12-25 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001651838903919",
+  "fingerprint": "4ade3f0d487079e5fe7973842f0d3a9fbdfea16d73dd732f9ba05c93acb92418",
+  "updated_at": "2026-12-25T09:02:04.201681+03:00"
  }
 }
