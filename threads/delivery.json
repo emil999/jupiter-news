@@ -715,11 +715,14 @@
  },
  "2026-12-25-09-paket-dlya-korobki": {
   "publish_at": "2026-12-25 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18192997138418297"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001651838903919",
   "fingerprint": "4ade3f0d487079e5fe7973842f0d3a9fbdfea16d73dd732f9ba05c93acb92418",
-  "updated_at": "2026-12-25T09:02:04.201681+03:00"
+  "updated_at": "2026-12-25T09:02:10.138839+03:00",
+  "published_at": "2026-12-25T09:02:10.138839+03:00"
  }
 }
