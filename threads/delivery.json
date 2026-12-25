@@ -736,5 +736,14 @@
   "fingerprint": "4a2023c3f952e4c343071b44724d7ceb54e8af9068bd8ac42c52634bbc5aea28",
   "updated_at": "2026-12-25T12:03:01.381023+03:00",
   "published_at": "2026-12-25T12:03:01.381023+03:00"
+ },
+ "2026-12-25-15-ruchka-dlya-komoda": {
+  "publish_at": "2026-12-25 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001712909903919",
+  "fingerprint": "2df46971b543841546e5472d8f1049bbf025b5be18ce15427eb508c38bd457b7",
+  "updated_at": "2026-12-25T15:02:09.917512+03:00"
  }
 }
