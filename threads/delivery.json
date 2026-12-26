@@ -822,5 +822,14 @@
   "fingerprint": "7098d03fae83eb1acbda9bc42d6da38735f86c7e075b7a311247ef975b4d1726",
   "updated_at": "2026-12-26T18:03:09.161666+03:00",
   "published_at": "2026-12-26T18:03:09.161666+03:00"
+ },
+ "2026-12-26-21-udobno-myt": {
+  "publish_at": "2026-12-26 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18001989074903919",
+  "fingerprint": "323d5104f6b966321bc2aa45d4648c97e538625f6abc262b5ecc5faa036b87b9",
+  "updated_at": "2026-12-26T21:02:48.128523+03:00"
  }
 }
