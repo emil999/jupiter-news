@@ -801,11 +801,14 @@
  },
  "2026-12-26-15-cena-etiketki": {
   "publish_at": "2026-12-26 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17963890041276725"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001924430903919",
   "fingerprint": "8b7acff7d31531f9d711bd2102c73aa6d189860f18e00bf9d77dc05648cb8406",
-  "updated_at": "2026-12-26T15:03:07.528525+03:00"
+  "updated_at": "2026-12-26T15:03:12.957934+03:00",
+  "published_at": "2026-12-26T15:03:12.957934+03:00"
  }
 }
