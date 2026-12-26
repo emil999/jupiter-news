@@ -813,11 +813,14 @@
  },
  "2026-12-26-18-nazvanie-v-schete": {
   "publish_at": "2026-12-26 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18228876784346064"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001958807903919",
   "fingerprint": "7098d03fae83eb1acbda9bc42d6da38735f86c7e075b7a311247ef975b4d1726",
-  "updated_at": "2026-12-26T18:03:04.428319+03:00"
+  "updated_at": "2026-12-26T18:03:09.161666+03:00",
+  "published_at": "2026-12-26T18:03:09.161666+03:00"
  }
 }
