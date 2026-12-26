@@ -825,11 +825,14 @@
  },
  "2026-12-26-21-udobno-myt": {
   "publish_at": "2026-12-26 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17923193940514599"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18001989074903919",
   "fingerprint": "323d5104f6b966321bc2aa45d4648c97e538625f6abc262b5ecc5faa036b87b9",
-  "updated_at": "2026-12-26T21:02:48.128523+03:00"
+  "updated_at": "2026-12-26T21:02:52.657274+03:00",
+  "published_at": "2026-12-26T21:02:52.657274+03:00"
  }
 }
