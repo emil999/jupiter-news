@@ -849,11 +849,14 @@
  },
  "2026-12-27-12-logotip-na-sumke": {
   "publish_at": "2026-12-27 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17904282552398028"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002091536903919",
   "fingerprint": "5cf5aeec2cdb8fa999cb09c87d5b16ba87bba4ab644edf2fcc37a8caab0eed06",
-  "updated_at": "2026-12-27T12:02:50.755904+03:00"
+  "updated_at": "2026-12-27T12:02:56.457006+03:00",
+  "published_at": "2026-12-27T12:02:56.457006+03:00"
  }
 }
