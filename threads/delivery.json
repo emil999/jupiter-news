@@ -886,11 +886,14 @@
  },
  "2026-12-27-21-proba-chernil": {
   "publish_at": "2026-12-27 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17918658492483545"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002183216903919",
   "fingerprint": "4cac8cdbd4f8ebc7d13170494b514381ca195320a30ac78972bf8272bb6735be",
-  "updated_at": "2026-12-27T21:02:45.074331+03:00"
+  "updated_at": "2026-12-27T21:02:49.872132+03:00",
+  "published_at": "2026-12-27T21:02:49.872132+03:00"
  }
 }
