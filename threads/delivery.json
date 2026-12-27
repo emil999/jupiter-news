@@ -870,5 +870,14 @@
   "fingerprint": "7e0423f439899065ce0f96de3d85376213c426ddb0b1127f09b8c9d55d90413a",
   "updated_at": "2026-12-27T15:02:51.273697+03:00",
   "published_at": "2026-12-27T15:02:51.273697+03:00"
+ },
+ "2026-12-27-18-polka-na-sklade": {
+  "publish_at": "2026-12-27 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002146748903919",
+  "fingerprint": "69dc94f33cbddbdf9a08766b57a1656b7c4b4e7998240f62a6811458264d1742",
+  "updated_at": "2026-12-27T18:02:47.773464+03:00"
  }
 }
