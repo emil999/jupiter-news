@@ -834,5 +834,14 @@
   "fingerprint": "323d5104f6b966321bc2aa45d4648c97e538625f6abc262b5ecc5faa036b87b9",
   "updated_at": "2026-12-26T21:02:52.657274+03:00",
   "published_at": "2026-12-26T21:02:52.657274+03:00"
+ },
+ "2026-12-27-09-razmer-fotoramki": {
+  "publish_at": "2026-12-27 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002073467903919",
+  "fingerprint": "7ba649f51896546b80160dc95ba6cba31950676ac15df8b1ed38b69f27e34041",
+  "updated_at": "2026-12-27T09:02:45.923356+03:00"
  }
 }
