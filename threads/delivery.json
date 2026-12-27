@@ -861,11 +861,14 @@
  },
  "2026-12-27-15-dva-otcheta": {
   "publish_at": "2026-12-27 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18100993787261092"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002115551903919",
   "fingerprint": "7e0423f439899065ce0f96de3d85376213c426ddb0b1127f09b8c9d55d90413a",
-  "updated_at": "2026-12-27T15:02:46.866516+03:00"
+  "updated_at": "2026-12-27T15:02:51.273697+03:00",
+  "published_at": "2026-12-27T15:02:51.273697+03:00"
  }
 }
