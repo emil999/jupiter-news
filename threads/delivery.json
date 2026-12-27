@@ -837,11 +837,14 @@
  },
  "2026-12-27-09-razmer-fotoramki": {
   "publish_at": "2026-12-27 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18361815982264354"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002073467903919",
   "fingerprint": "7ba649f51896546b80160dc95ba6cba31950676ac15df8b1ed38b69f27e34041",
-  "updated_at": "2026-12-27T09:02:45.923356+03:00"
+  "updated_at": "2026-12-27T09:02:50.085656+03:00",
+  "published_at": "2026-12-27T09:02:50.085656+03:00"
  }
 }
