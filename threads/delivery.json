@@ -932,5 +932,14 @@
   "fingerprint": "2bea8fa9592c9d8dda102eafe5c5a9eab8e2fb70a9d6e18ae3a818ada8614cea",
   "updated_at": "2026-12-28T15:02:54.835904+03:00",
   "published_at": "2026-12-28T15:02:54.835904+03:00"
+ },
+ "2026-12-28-18-svobodnyy-konec": {
+  "publish_at": "2026-12-28 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002338910903919",
+  "fingerprint": "220f7374f37c1f2543a8625997e512fdf44945f5d070255ea70092ac3c4e5323",
+  "updated_at": "2026-12-28T18:02:49.274925+03:00"
  }
 }
