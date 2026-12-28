@@ -920,5 +920,14 @@
   "fingerprint": "f67f2507c52e7117831ce95f25c15db7729d2aa034c95071af517e13a69e57e7",
   "updated_at": "2026-12-28T12:02:53.801305+03:00",
   "published_at": "2026-12-28T12:02:53.801305+03:00"
+ },
+ "2026-12-28-15-odna-posylka": {
+  "publish_at": "2026-12-28 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002308532903919",
+  "fingerprint": "2bea8fa9592c9d8dda102eafe5c5a9eab8e2fb70a9d6e18ae3a818ada8614cea",
+  "updated_at": "2026-12-28T15:02:50.035566+03:00"
  }
 }
