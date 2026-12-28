@@ -895,5 +895,14 @@
   "fingerprint": "4cac8cdbd4f8ebc7d13170494b514381ca195320a30ac78972bf8272bb6735be",
   "updated_at": "2026-12-27T21:02:49.872132+03:00",
   "published_at": "2026-12-27T21:02:49.872132+03:00"
+ },
+ "2026-12-28-09-den-do-vyplaty": {
+  "publish_at": "2026-12-28 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002266142903919",
+  "fingerprint": "bc147ec71ddf86482d64096cf128cb7406eaae02b8f282da95f7b99702576491",
+  "updated_at": "2026-12-28T09:02:48.250592+03:00"
  }
 }
