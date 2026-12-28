@@ -947,11 +947,14 @@
  },
  "2026-12-28-21-peresmena": {
   "publish_at": "2026-12-28 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18143504938712076"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002365421903919",
   "fingerprint": "ea1e7424b61f6e6340b6ec88b6e7bc868a50400ada2702955be2577843e128dd",
-  "updated_at": "2026-12-28T21:02:50.750145+03:00"
+  "updated_at": "2026-12-28T21:02:56.563491+03:00",
+  "published_at": "2026-12-28T21:02:56.563491+03:00"
  }
 }
