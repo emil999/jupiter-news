@@ -944,5 +944,14 @@
   "fingerprint": "220f7374f37c1f2543a8625997e512fdf44945f5d070255ea70092ac3c4e5323",
   "updated_at": "2026-12-28T18:02:54.271128+03:00",
   "published_at": "2026-12-28T18:02:54.271128+03:00"
+ },
+ "2026-12-28-21-peresmena": {
+  "publish_at": "2026-12-28 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002365421903919",
+  "fingerprint": "ea1e7424b61f6e6340b6ec88b6e7bc868a50400ada2702955be2577843e128dd",
+  "updated_at": "2026-12-28T21:02:50.750145+03:00"
  }
 }
