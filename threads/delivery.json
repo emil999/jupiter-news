@@ -911,11 +911,14 @@
  },
  "2026-12-28-12-raznye-koroba": {
   "publish_at": "2026-12-28 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18659982238060722"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002286164903919",
   "fingerprint": "f67f2507c52e7117831ce95f25c15db7729d2aa034c95071af517e13a69e57e7",
-  "updated_at": "2026-12-28T12:02:48.105172+03:00"
+  "updated_at": "2026-12-28T12:02:53.801305+03:00",
+  "published_at": "2026-12-28T12:02:53.801305+03:00"
  }
 }
