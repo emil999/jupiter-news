@@ -1008,11 +1008,14 @@
  },
  "2026-12-29-21-para-ruchek": {
   "publish_at": "2026-12-29 21:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18195673462413539"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002543624903919",
   "fingerprint": "9ef189f964aa256b6b9a3451aa984fdd15da6ad663b1b9c6af0e135feb68b15b",
-  "updated_at": "2026-12-29T21:03:02.768419+03:00"
+  "updated_at": "2026-12-29T21:03:06.797036+03:00",
+  "published_at": "2026-12-29T21:03:06.797036+03:00"
  }
 }
