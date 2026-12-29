@@ -995,11 +995,14 @@
  },
  "2026-12-29-18-potolok-za-klik": {
   "publish_at": "2026-12-29 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18126507325953265"
+  ],
+  "status": "replies_due",
   "part": 0,
   "container_id": "18002516267903919",
   "fingerprint": "d24298e7a2818ce4b0ffab1f7ddf105f3f280f5c185c7c50eb70e34375dd7ed7",
-  "updated_at": "2026-12-29T18:02:48.291957+03:00"
+  "updated_at": "2026-12-29T18:02:53.527748+03:00",
+  "published_at": "2026-12-29T18:02:53.527748+03:00"
  }
 }
