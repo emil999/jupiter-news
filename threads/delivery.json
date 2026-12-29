@@ -971,11 +971,14 @@
  },
  "2026-12-29-12-skidka-na-koshelek": {
   "publish_at": "2026-12-29 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18007887867044518"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002465840903919",
   "fingerprint": "ac12ebd7a78efff777cd6784736cb0dec102b5813a4bd4cc91a608032fc4406c",
-  "updated_at": "2026-12-29T12:03:04.910416+03:00"
+  "updated_at": "2026-12-29T12:03:10.806799+03:00",
+  "published_at": "2026-12-29T12:03:10.806799+03:00"
  }
 }
