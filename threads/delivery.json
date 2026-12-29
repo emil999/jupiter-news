@@ -980,5 +980,14 @@
   "fingerprint": "ac12ebd7a78efff777cd6784736cb0dec102b5813a4bd4cc91a608032fc4406c",
   "updated_at": "2026-12-29T12:03:10.806799+03:00",
   "published_at": "2026-12-29T12:03:10.806799+03:00"
+ },
+ "2026-12-29-15-tkan-kosmetichki": {
+  "publish_at": "2026-12-29 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002488871903919",
+  "fingerprint": "8770b06f0bd30b14423e4e63a748d27e3f861d42eb7225dc4f8aace092f9ab09",
+  "updated_at": "2026-12-29T15:02:54.896837+03:00"
  }
 }
