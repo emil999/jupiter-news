@@ -959,11 +959,14 @@
  },
  "2026-12-29-09-sled-ot-ceny": {
   "publish_at": "2026-12-29 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17960040465038078"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002448929903919",
   "fingerprint": "ebdf50b7b5f22bd033e90452077a2948a26233ffd6a14dba91c82aa989f665f8",
-  "updated_at": "2026-12-29T09:01:57.405014+03:00"
+  "updated_at": "2026-12-29T09:02:01.346906+03:00",
+  "published_at": "2026-12-29T09:02:01.346906+03:00"
  }
 }
