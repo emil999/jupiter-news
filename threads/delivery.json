@@ -1029,5 +1029,14 @@
   "fingerprint": "7a5c7fb76168e47271483f1018a69a025485d414217ba0fec7091638310efdce",
   "updated_at": "2026-12-30T09:02:53.456776+03:00",
   "published_at": "2026-12-30T09:02:53.456776+03:00"
+ },
+ "2026-12-30-12-prostynya-na-rezinke": {
+  "publish_at": "2026-12-30 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002647253903919",
+  "fingerprint": "5f1db7536a53170b0746bb21edb0b27b7fd3c08e824fdd3f4800c2b8967e4131",
+  "updated_at": "2026-12-30T12:02:49.149916+03:00"
  }
 }
