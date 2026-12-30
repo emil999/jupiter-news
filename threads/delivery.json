@@ -1041,5 +1041,14 @@
   "fingerprint": "5f1db7536a53170b0746bb21edb0b27b7fd3c08e824fdd3f4800c2b8967e4131",
   "updated_at": "2026-12-30T12:02:54.237424+03:00",
   "published_at": "2026-12-30T12:02:54.237424+03:00"
+ },
+ "2026-12-30-15-zapaska-dlya-dozatora": {
+  "publish_at": "2026-12-30 15:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002673590903919",
+  "fingerprint": "de5533e9f0743e12cab05f1aa4ea95bd1648d9624a339d28d645768ebfa0eb08",
+  "updated_at": "2026-12-30T15:02:47.436110+03:00"
  }
 }
