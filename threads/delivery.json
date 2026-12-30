@@ -1066,5 +1066,14 @@
   "fingerprint": "814fa538fd1676ba5fb10d782b5c940b713ebad491e05f392212bb82a37c9f8f",
   "updated_at": "2026-12-30T18:02:54.681798+03:00",
   "published_at": "2026-12-30T18:02:54.681798+03:00"
+ },
+ "2026-12-30-21-snimat-zimoy": {
+  "publish_at": "2026-12-30 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002736215903919",
+  "fingerprint": "85587f5cde36f0db800b21a08096a07acd442250877f55d876fbbaf7365cee22",
+  "updated_at": "2026-12-30T21:02:47.530680+03:00"
  }
 }
