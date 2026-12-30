@@ -1057,11 +1057,14 @@
  },
  "2026-12-30-18-birka-i-paket": {
   "publish_at": "2026-12-30 18:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18126373846990909"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002707334903919",
   "fingerprint": "814fa538fd1676ba5fb10d782b5c940b713ebad491e05f392212bb82a37c9f8f",
-  "updated_at": "2026-12-30T18:02:47.756535+03:00"
+  "updated_at": "2026-12-30T18:02:54.681798+03:00",
+  "published_at": "2026-12-30T18:02:54.681798+03:00"
  }
 }
