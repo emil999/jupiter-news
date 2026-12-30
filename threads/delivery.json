@@ -1020,11 +1020,14 @@
  },
  "2026-12-30-09-zakazy-na-styke": {
   "publish_at": "2026-12-30 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18117657284349136"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18002625485903919",
   "fingerprint": "7a5c7fb76168e47271483f1018a69a025485d414217ba0fec7091638310efdce",
-  "updated_at": "2026-12-30T09:02:48.709740+03:00"
+  "updated_at": "2026-12-30T09:02:53.456776+03:00",
+  "published_at": "2026-12-30T09:02:53.456776+03:00"
  }
 }
