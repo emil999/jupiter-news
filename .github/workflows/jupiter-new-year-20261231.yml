@@ -6,25 +6,55 @@ on:
       - .github/workflows/jupiter-new-year-20261231.yml
       - scripts/new_year_20261231.py
       - ig/new-year-20261231/card.jpg
+      - ig/new-year-20261231/send.ready
+
 permissions:
   contents: read
+
+concurrency:
+  group: jupiter-new-year-20261231
+  cancel-in-progress: false
+
 jobs:
-  verify:
-    if: github.repository == 'emil999/jupiter-news' && github.ref == 'refs/heads/release/jupiter-ny-20261231'
+  greeting:
+    if: github.repository == 'emil999/jupiter-news' && github.ref == 'refs/heads/release/jupiter-ny-20261231' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 165
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
           persist-credentials: false
-      - name: Check approved post, photo and publication access without sending
+          sparse-checkout: |
+            scripts
+            threads_queue.json
+            threads/img/2026-12-31-21-s-novym-godom.png
+            ig/new-year-20261231
+          sparse-checkout-cone-mode: false
+      - name: Verify the two photos and signed-off caption
+        run: python3 -Bu scripts/new_year_20261231.py assets
+      - name: Verify access only, without creating any posts
+        if: github.event.head_commit.message != 'Jupiter greeting 2026-12-31 at 21:00 MSK'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
-          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN || secrets.MAX_ACCESS_TOKEN || secrets.MAX_TOKEN || secrets.MAX_API_TOKEN }}
-          MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID || secrets.MAX_CHANNEL_ID }}
-          VK_CONFIGURED: ${{ (secrets.VK_GROUP_TOKEN || secrets.VK_ACCESS_TOKEN || secrets.VK_TOKEN || secrets.VK_GROUP_ACCESS_TOKEN || secrets.VK_API_TOKEN || secrets.VK_USER_TOKEN || secrets.VK_COMMUNITY_TOKEN || secrets.VK_WALL_TOKEN) && 'yes' || 'no' }}
         run: python3 -Bu scripts/new_year_20261231.py verify
+      - name: Check unique launch commit and wait until 20:54 MSK
+        if: github.event.head_commit.message == 'Jupiter greeting 2026-12-31 at 21:00 MSK'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -Bu scripts/new_year_20261231.py wait
+      - name: Publish Telegram and Instagram once at 21:00 MSK and verify receipts
+        if: github.event.head_commit.message == 'Jupiter greeting 2026-12-31 at 21:00 MSK'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 -Bu scripts/new_year_20261231.py publish
