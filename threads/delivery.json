@@ -1115,5 +1115,14 @@
   "fingerprint": "e48740145bde3eed289f6193119ae844eda112543ac5106f9ca845e757b87248",
   "updated_at": "2026-12-31T15:03:36.273532+03:00",
   "published_at": "2026-12-31T15:02:52.144508+03:00"
+ },
+ "2026-12-31-18-zapiska-na-oktyabr": {
+  "publish_at": "2026-12-31 18:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002899985903919",
+  "fingerprint": "d2e6403fbb9205cab07be372ce9b2b5988191587b51f8c1fb33cddfcc4e272d6",
+  "updated_at": "2026-12-31T18:02:41.894618+03:00"
  }
 }
