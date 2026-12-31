@@ -1127,5 +1127,14 @@
   "fingerprint": "d2e6403fbb9205cab07be372ce9b2b5988191587b51f8c1fb33cddfcc4e272d6",
   "updated_at": "2026-12-31T18:02:46.172854+03:00",
   "published_at": "2026-12-31T18:02:46.172854+03:00"
+ },
+ "2026-12-31-21-s-novym-godom": {
+  "publish_at": "2026-12-31 21:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002938463903919",
+  "fingerprint": "e704414be4f7b4141793a737c609eaf4868c4937a311cf09272e00f5423a3117",
+  "updated_at": "2026-12-31T21:02:46.068760+03:00"
  }
 }
