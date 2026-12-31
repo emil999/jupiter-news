@@ -1,0 +1,30 @@
+name: Jupiter greeting 2026-12-31
+on:
+  push:
+    branches: [release/jupiter-ny-20261231]
+    paths:
+      - .github/workflows/jupiter-new-year-20261231.yml
+      - scripts/new_year_20261231.py
+      - ig/new-year-20261231/card.jpg
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'emil999/jupiter-news' && github.ref == 'refs/heads/release/jupiter-ny-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check approved post, photo and publication access without sending
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TG_BOT_TOKEN || secrets.JUPITER_TELEGRAM_BOT_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          GRAPH_API_VERSION: ${{ vars.GRAPH_API_VERSION }}
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN || secrets.MAX_ACCESS_TOKEN || secrets.MAX_TOKEN || secrets.MAX_API_TOKEN }}
+          MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID || secrets.MAX_CHANNEL_ID }}
+          VK_CONFIGURED: ${{ (secrets.VK_GROUP_TOKEN || secrets.VK_ACCESS_TOKEN || secrets.VK_TOKEN || secrets.VK_GROUP_ACCESS_TOKEN || secrets.VK_API_TOKEN || secrets.VK_USER_TOKEN || secrets.VK_COMMUNITY_TOKEN || secrets.VK_WALL_TOKEN) && 'yes' || 'no' }}
+        run: python3 -Bu scripts/new_year_20261231.py verify
