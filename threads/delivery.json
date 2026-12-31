@@ -1090,5 +1090,14 @@
   "fingerprint": "e551d062ffd8782909587314d3a08160f3745cb150c8d2e99d4e4993ac19a657",
   "updated_at": "2026-12-31T09:03:55.363291+03:00",
   "published_at": "2026-12-31T09:03:55.363291+03:00"
+ },
+ "2026-12-31-12-poslednie-pyat-minut": {
+  "publish_at": "2026-12-31 12:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002843903903919",
+  "fingerprint": "65bd6bd06bce276323bfff9ee012ab6e890e51ba07931f94a9560b9f7af6b1dc",
+  "updated_at": "2026-12-31T12:02:52.490374+03:00"
  }
 }
