@@ -1078,5 +1078,14 @@
   "fingerprint": "85587f5cde36f0db800b21a08096a07acd442250877f55d876fbbaf7365cee22",
   "updated_at": "2026-12-30T21:03:00.138262+03:00",
   "published_at": "2026-12-30T21:03:00.138262+03:00"
+ },
+ "2026-12-31-09-sredniy-chek-dekabrya": {
+  "publish_at": "2026-12-31 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18002820563903919",
+  "fingerprint": "e551d062ffd8782909587314d3a08160f3745cb150c8d2e99d4e4993ac19a657",
+  "updated_at": "2026-12-31T09:03:49.597920+03:00"
  }
 }
