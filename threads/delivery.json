@@ -1139,5 +1139,14 @@
   "fingerprint": "e704414be4f7b4141793a737c609eaf4868c4937a311cf09272e00f5423a3117",
   "updated_at": "2026-12-31T21:02:51.512312+03:00",
   "published_at": "2026-12-31T21:02:51.512312+03:00"
+ },
+ "2027-01-01-09-kalendar-2027": {
+  "publish_at": "2027-01-01 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18003087887903919",
+  "fingerprint": "4bdb4aca9d70ec084532628d416538079c29ba5c27ecc1059440a77ceed08768",
+  "updated_at": "2027-01-01T09:02:48.225669+03:00"
  }
 }
