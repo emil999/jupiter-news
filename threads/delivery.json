@@ -1154,11 +1154,14 @@
  },
  "2027-01-01-12-vernut-tsenu": {
   "publish_at": "2027-01-01 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17964140328276064"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18003129371903919",
   "fingerprint": "8e9efe187e3431001cb1963b822625a631dff5ecd8d921568244bb01f6bdfa23",
-  "updated_at": "2027-01-01T12:03:17.782516+03:00"
+  "updated_at": "2027-01-01T12:03:22.210463+03:00",
+  "published_at": "2027-01-01T12:03:22.210463+03:00"
  }
 }
