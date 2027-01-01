@@ -743,5 +743,61 @@
     "duration": 55,
     "reviewed_lines": 10,
     "cover_sha256": "cffd576d08ee42818b6a07ff580d58022c45a91b7f63d13bf7d39e86baf00421"
+  },
+  "wb-sumka-kto-oplatil-skidku": {
+    "publish_on": "2027-01-11",
+    "script_sha256": "85b32639ee1ab2e020269fe780e3c02c5795ee9a889ec1e87c5aa64e1da2ef17",
+    "sha256": "b37490df53f53a89131740b377d9c157297a919269708a9e37a68c168790431c",
+    "duration": 55,
+    "reviewed_lines": 11,
+    "cover_sha256": "90e0efe5ade2d9e84357079ca5a14eb906065c7aa6ac981b180815a8eff55bc1"
+  },
+  "kitay-divan-zapas-nozhek": {
+    "publish_on": "2027-01-12",
+    "script_sha256": "6d86e231b97315d78fdb6b7d04e0513fad53db39fb079110836d746368059968",
+    "sha256": "914519d5bad093e23fcb18d2b8ed2e3f310affd5bbb9b01e93dea2a28a32d2e5",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "90da29b433b937658932c2cb1796e4baf56129f21028d9f937e6f4c4c21cf96b"
+  },
+  "shopper-ottenok-ili-peresort": {
+    "publish_on": "2027-01-13",
+    "script_sha256": "36629dd55b52acb467f331438fd2a033be205e22e5a89e3a98e8362ef71c357f",
+    "sha256": "ab7514f907eca83e0d43eebfa115d9c23f8b4efa8f99609326146c8d191538ba",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "3224d9c7e5c1c370f539a905f32a8c3e1c3b248e329f374ddaa02352ba31b884"
+  },
+  "kruzhka-reklama-dva-regiona": {
+    "publish_on": "2027-01-14",
+    "script_sha256": "fdd884f2dd0388dccadf15932b8f3883eabd7079b3e8b86fa5508ce3b1027c18",
+    "sha256": "979c30f6ee10cccf741283915d4ad16e29dae4468a66d23c6423380a8bfbfdfb",
+    "duration": 55,
+    "reviewed_lines": 10,
+    "cover_sha256": "eca06fc483f30a92798b2d6da457e05d74cc8e71fa6278339c867520530b2519"
+  },
+  "kitay-kruzhki-brak-po-tsvetam": {
+    "publish_on": "2027-01-15",
+    "script_sha256": "5384dfabe3cb4e9bd450c2a7fade6d8ad2dc132a1f2044d41c110019cf91ecfc",
+    "sha256": "3c24fc75b03d944a1bd6d502cfa9fcf9358af36fbc154a1b8f00666cd79c3fc7",
+    "duration": 55,
+    "reviewed_lines": 11,
+    "cover_sha256": "60c5fa3d44fc0a2192e2f1fc2131df81da0157363af8e4e8f3eba5506fcc025d"
+  },
+  "ezhednevnik-vyhodnye-na-stranitse": {
+    "publish_on": "2027-01-16",
+    "script_sha256": "8375b0df29ef120f5d01611b26a4032085a153213acd5b610c58e13bc7f064e5",
+    "sha256": "78e4279530d5e11dff678fbf73fead371b87985e15d20b0492ef2fd7021219ce",
+    "duration": 55,
+    "reviewed_lines": 9,
+    "cover_sha256": "a1648852df09af625b8fa31d332d71437d808c3c870a28c64713dafbcba08f9c"
+  },
+  "hudi-net-razmera-zamena-tsveta": {
+    "publish_on": "2027-01-17",
+    "script_sha256": "9f0e17a86a5a595fbe7308026a1c4f85babb95aedb8adaaf2aee90ce9b084f01",
+    "sha256": "789a1495b71cb6fb7cb52ecce83f789500a70074ce2d6ebb47c513a334696408",
+    "duration": 55,
+    "reviewed_lines": 11,
+    "cover_sha256": "67a2699f5b47602fa529c77bc3c9ff98259a29b80d3fff515c7b26ffa446b7b6"
   }
 }
