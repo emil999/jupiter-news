@@ -1142,11 +1142,14 @@
  },
  "2027-01-01-09-kalendar-2027": {
   "publish_at": "2027-01-01 09:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "17971496528982966"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18003087887903919",
   "fingerprint": "4bdb4aca9d70ec084532628d416538079c29ba5c27ecc1059440a77ceed08768",
-  "updated_at": "2027-01-01T09:02:48.225669+03:00"
+  "updated_at": "2027-01-01T09:02:51.657749+03:00",
+  "published_at": "2027-01-01T09:02:51.657749+03:00"
  }
 }
