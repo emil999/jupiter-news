@@ -1200,5 +1200,14 @@
   "fingerprint": "9ee772bab6eb72ce31b6be4ff40ce9e4603189b83f1c2456fdf3f5598a4f5aad",
   "updated_at": "2027-01-01T21:02:49.173655+03:00",
   "published_at": "2027-01-01T21:02:49.173655+03:00"
+ },
+ "2027-01-02-09-dva-otcheta-odin-zakaz": {
+  "publish_at": "2027-01-02 09:00",
+  "media_ids": [],
+  "status": "pending",
+  "part": 0,
+  "container_id": "18003302561903919",
+  "fingerprint": "31b66fcfaecdaee6f02e394d3d359b17e344816a452745f9756b3dc6e8c8375b",
+  "updated_at": "2027-01-02T09:03:10.280176+03:00"
  }
 }
