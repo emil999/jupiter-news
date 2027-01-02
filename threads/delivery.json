@@ -1228,11 +1228,14 @@
  },
  "2027-01-02-15-spros-na-nabor": {
   "publish_at": "2027-01-02 15:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18110878772629539"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18003349373903919",
   "fingerprint": "103d3218a15531e92013fdada9cf2c48cb663cb72696d410301513273eb1edbc",
-  "updated_at": "2027-01-02T15:02:47.816344+03:00"
+  "updated_at": "2027-01-02T15:02:52.401682+03:00",
+  "published_at": "2027-01-02T15:02:52.401682+03:00"
  }
 }
