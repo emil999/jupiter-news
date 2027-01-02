@@ -1216,11 +1216,14 @@
  },
  "2027-01-02-12-kryshka-v-morozilke": {
   "publish_at": "2027-01-02 12:00",
-  "media_ids": [],
-  "status": "pending",
+  "media_ids": [
+   "18047457758893445"
+  ],
+  "status": "sent",
   "part": 0,
   "container_id": "18003323240903919",
   "fingerprint": "f0168b494902f67341bf97bf5fa9048714593d73b94c2a9b1580b9cccd34278a",
-  "updated_at": "2027-01-02T12:03:00.834938+03:00"
+  "updated_at": "2027-01-02T12:03:04.983243+03:00",
+  "published_at": "2027-01-02T12:03:04.983243+03:00"
  }
 }
