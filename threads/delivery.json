@@ -1206,11 +1206,11 @@
   "media_ids": [
    "18353350018287475"
   ],
-  "status": "replies_due",
-  "part": 0,
-  "container_id": "18003302561903919",
+  "status": "pending",
+  "part": 1,
+  "container_id": "18003302591903919",
   "fingerprint": "31b66fcfaecdaee6f02e394d3d359b17e344816a452745f9756b3dc6e8c8375b",
-  "updated_at": "2027-01-02T09:03:14.667053+03:00",
+  "updated_at": "2027-01-02T09:03:53.185503+03:00",
   "published_at": "2027-01-02T09:03:14.667053+03:00"
  }
 }
